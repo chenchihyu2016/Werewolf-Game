@@ -1,0 +1,207 @@
+/*
+ * 單一深色主題：這個工具幾乎只會在昏暗的房間裡、手機平放在桌上使用，
+ * 亮色版在現場會刺眼，所以刻意不做主題切換。
+ */
+:root {
+  --ground: #0a0c16;
+  --surface: #141829;
+  --surface-2: #1c2138;
+  --line: #2b3150;
+  --line-soft: #212743;
+  --text: #eceaf4;
+  --muted: #98a0c0;
+  --faint: #6b7296;
+  --gold: #e3b15c;
+  --gold-dim: #8c6e36;
+  --blood: #d0525c;
+  --sage: #5fb395;
+  --violet: #9585e0;
+
+  --radius: 14px;
+  --serif: 'Noto Serif TC', 'Songti TC', serif;
+  --sans: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  background-image: radial-gradient(120% 70% at 50% -10%, #1a1f3a 0%, rgba(10, 12, 22, 0) 62%);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--gold);
+}
+
+img {
+  max-width: 100%;
+}
+
+/* ---- 共用元件 ---- */
+.app-shell {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 18px;
+  padding-block: 0 124px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eyebrow {
+  margin-bottom: 8px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tiny {
+  color: var(--faint);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.sep {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.btn {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.btn:hover {
+  border-color: var(--faint);
+}
+
+.btn.primary {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #1a1405;
+  font-weight: 700;
+}
+
+.btn.primary:hover {
+  background: #efc272;
+}
+
+.btn.danger {
+  border-color: #5a2a30;
+  color: var(--blood);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-row > * {
+  flex: 1;
+}
+
+.result-panel {
+  padding: 24px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.result-panel .big {
+  font-family: var(--serif);
+  font-size: 34px;
+  letter-spacing: 0.06em;
+}
+
+.big.wolf {
+  color: var(--blood);
+}
+
+.big.good {
+  color: var(--sage);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

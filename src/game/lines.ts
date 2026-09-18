@@ -22,7 +22,6 @@ export const STEP_CLOSE: Partial<Record<NightStepId, string>> = {
   gravekeeper: '守墓人請閉眼。',
 }
 
-/** 上一步的收尾與這一步的開場念在一起，停頓才會自然。 */
 export function nightScript(steps: NightStepId[], index: number): string {
   const prev = index > 0 ? STEP_CLOSE[steps[index - 1]] : undefined
   return `${prev ? prev + ' ' : ''}${STEP_OPEN[steps[index]] ?? ''}`

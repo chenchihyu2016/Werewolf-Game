@@ -42,8 +42,11 @@ const winText = computed(() =>
       <div v-for="role in byTier(tier.key)" :key="role" class="role">
         <b :style="{ color: teamColor(role) }">{{ ROLES[role].name }}</b>
         <p class="tiny">{{ ROLES[role].summary }}</p>
+        <p class="tiny strategy"><span>建議打法</span>{{ ROLES[role].strategy }}</p>
       </div>
     </section>
+
+    <RouterLink class="btn ghost spaced" to="/glossary">專有名詞速查（倒鉤、衝鋒⋯）</RouterLink>
 
     <section class="card spaced">
       <p class="eyebrow">一局的流程</p>
@@ -80,28 +83,40 @@ const winText = computed(() =>
   display: inline-block;
   margin-bottom: 14px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   text-decoration: none;
 }
 
 .head h1 {
-  font-size: 26px;
+  font-size: 32px;
 }
 
 .head p {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.7;
 }
 
 .spaced {
   margin-top: 14px;
 }
 
+.card .eyebrow {
+  font-size: 12.5px;
+}
+
+.card .tiny {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.8;
+}
+
 .tier-note {
-  margin: -4px 0 8px;
+  margin: -4px 0 10px;
 }
 
 .role {
-  padding: 12px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -109,7 +124,43 @@ const winText = computed(() =>
   border-bottom: 0;
 }
 
+.role b {
+  font-family: var(--serif);
+  font-size: 21px;
+  letter-spacing: 0.02em;
+}
+
 .role p {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
+}
+
+.strategy {
+  padding: 10px 12px;
+  border-left: 2px solid var(--gold-dim);
+  border-radius: 0 6px 6px 0;
+  background: var(--surface-2);
+}
+
+.strategy span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+@media (min-width: 420px) {
+  .head h1 {
+    font-size: 36px;
+  }
+
+  .card .tiny {
+    font-size: 17px;
+  }
+
+  .role b {
+    font-size: 23px;
+  }
 }
 </style>

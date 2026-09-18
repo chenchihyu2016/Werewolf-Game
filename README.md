@@ -14,12 +14,18 @@
 ## 開發
 
 ```bash
-npm install
-npm run dev        # 開發伺服器
-npm run test       # 規則引擎測試
-npm run lint       # ESLint
-npm run build      # 產出 dist/
+yarn install
+yarn dev        # 開發伺服器
+yarn test       # 規則引擎測試
+yarn lint       # ESLint
+yarn build      # 產出 dist/
 ```
+
+這個專案用 **yarn classic**（`packageManager` 欄位已鎖定版本，CI 靠 corepack 啟用）。
+請不要用 npm 安裝 —— 會產生第二份 lockfile，CI 與本機的版本就會對不上。
+
+> git hook 裡刻意用 `npx` 而不是 `yarn`：部分 git GUI 客戶端的 PATH 沒有 yarn，
+> 但只要 Node 在 PATH 上 `npx` 就能用，hook 比較不會無聲失效。
 
 ## 架構
 
@@ -44,6 +50,17 @@ src/
 所以 `deaths.ts` 用佇列逐一展開，需要玩家再選一次目標的技能（獵人）
 則回報到 `pending`，由互動層拿到選擇後再餵新的種子進來。
 
+## 換掉狼嚎音效
+
+把 mp3 放到 `public/audio/howl.mp3`，重新 build 就會自動改用它；找不到檔案時會退回內建的
+Web Audio 合成音。
+
+- 檔名與路徑固定，程式不會去找其他名字
+- 建議控制在 1MB 以內，音檔會整包進 `dist/`
+- 設定頁的「狼嚎循環播放」決定是持續循環還是只在天黑響一次；循環時音量會自動降到 35%，
+  避免蓋掉法官語音
+- 循環播放要停下來，按上方工具列的「狼嚎」即可
+
 ## 部署到 GitHub Pages
 
 1. 把 repo 推上 GitHub，**設為 public**（private repo 的 Pages 需要付費方案）。
@@ -65,3 +82,4 @@ src/
 
 規則引擎已支援但尚未接上介面的角色：熊人、白痴、白狼王、隱狼、
 騎士、守墓人、狼美人、丘比特情侶。
+# Werewolf-Game

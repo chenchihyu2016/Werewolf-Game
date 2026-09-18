@@ -1,6 +1,5 @@
 import { computed, onScopeDispose, ref } from 'vue'
 
-/** 發言計時器：支援倒數與正數兩種模式。 */
 export function useTimer() {
   const seconds = ref(0)
   const running = ref(false)

@@ -1,28 +1,40 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useGameStore } from '../../stores/game'
 import { ROLES } from '../../game/roles'
 import { useSpeech } from '../../composables/useSpeech'
+import { useHowl } from '../../composables/useHowl'
 import BottomBar from '../../components/BottomBar.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import ScriptCard from '../../components/ScriptCard.vue'
 
 const game = useGameStore()
-const { speak } = useSpeech()
+const { say, replay } = useSpeech()
+const howl = useHowl()
 
 const step = computed(() => game.currentStep)
 const alive = computed(() => game.alivePlayers)
 
-onMounted(() => speak(game.currentScript, game.options.voiceOn))
+onMounted(() => {
+  if (step.value === 'open') void howl.play(game.options.howlOn, game.options.howlLoop)
+  say(game.currentScript, game.options.voiceOn)
+})
 watch(
   () => game.currentScript,
-  (line) => speak(line, game.options.voiceOn),
+  (line) => say(line, game.options.voiceOn),
 )
 
-/* ---- 守衛 ---- */
+const cupidPicks = ref<number[]>([])
+function pickLover(id: number) {
+  const next = cupidPicks.value.includes(id)
+    ? cupidPicks.value.filter((x) => x !== id)
+    : [...cupidPicks.value, id].slice(-2)
+  cupidPicks.value = next
+  if (next.length === 2) game.setLovers(next[0], next[1])
+}
+
 const guardDisabled = computed(() => (game.lastGuard !== null ? [game.lastGuard] : []))
 
-/* ---- 女巫 ---- */
 const witchSelf = computed(() => game.players.find((p) => p.role === 'witch') ?? null)
 const victim = computed(() => game.nightActions.wolfTarget)
 const selfSaveBlocked = computed(
@@ -36,59 +48,110 @@ const poisonBlockedByAntidote = computed(
   () => game.options.witchNoDoubleSameNight && game.nightActions.witchSave,
 )
 
-/* ---- 預言家 ---- */
 const seerTarget = computed(() => game.byId(game.nightActions.seerTarget))
-const seerIsWolf = computed(() =>
-  seerTarget.value ? ROLES[seerTarget.value.role].team === 'wolf' : false,
+const seerShowsWolf = computed(() =>
+  seerTarget.value
+    ? ROLES[seerTarget.value.role].team === 'wolf' && seerTarget.value.role !== 'hiddenWolf'
+    : false,
 )
 const seerCandidates = computed(() => alive.value.filter((p) => p.role !== 'seer'))
 
+const graveTarget = computed(() => game.byId(game.lastVotedOut))
+const graveIsWolf = computed(() =>
+  graveTarget.value ? ROLES[graveTarget.value.role].team === 'wolf' : false,
+)
+
+const HOLLOW_MAP = {
+  cupid: '丘比特',
+  guard: '守衛',
+  wolfBeauty: '狼美人',
+  witch: '女巫',
+  seer: '預言家',
+  gravekeeper: '守墓人',
+} as const
+
+const hollowName = computed(() => HOLLOW_MAP[step.value as keyof typeof HOLLOW_MAP] ?? '')
 const hollow = computed(() => {
-  if (step.value === 'guard') return game.stepIsHollow('guard')
-  if (step.value === 'witch') return game.stepIsHollow('witch')
-  if (step.value === 'seer') return game.stepIsHollow('seer')
+  const key = step.value as keyof typeof HOLLOW_MAP
+  return key in HOLLOW_MAP ? game.stepIsHollow(key) : false
+})
+
+// app 自己當法官：神職已出局時鎖 5 秒再解鎖，撐到 12 秒沒人按就自動過，
+// 停頓長度才不會短到讓玩家推出該角色已死
+const HOLLOW_UNLOCK = 5
+const HOLLOW_AUTO = 12
+const hollowElapsed = ref(0)
+let hollowHandle: ReturnType<typeof setInterval> | null = null
+
+watch(
+  [hollow, step],
+  () => {
+    if (hollowHandle) clearInterval(hollowHandle)
+    hollowHandle = null
+    hollowElapsed.value = 0
+    if (!hollow.value) return
+    hollowHandle = setInterval(() => {
+      hollowElapsed.value += 1
+      if (hollowElapsed.value >= HOLLOW_AUTO) game.advanceNight()
+    }, 1000)
+  },
+  { immediate: true },
+)
+onScopeDispose(() => {
+  if (hollowHandle) clearInterval(hollowHandle)
+})
+
+const CLOSE_LABEL: Record<string, string> = {
+  open: '下一步',
+  cupid: '丘比特請閉眼・下一步',
+  guard: '守衛請閉眼・下一步',
+  wolf: '狼人請閉眼・下一步',
+  wolfBeauty: '狼美人請閉眼・下一步',
+  witch: '女巫請閉眼・下一步',
+  seer: '預言家請閉眼・下一步',
+  gravekeeper: '守墓人請閉眼・下一步',
+}
+
+const nextLabel = computed(() => CLOSE_LABEL[step.value] ?? '下一步')
+const nextDisabled = computed(() => {
+  if (hollow.value) return hollowElapsed.value < HOLLOW_UNLOCK
+  if (step.value === 'seer') return game.nightActions.seerTarget === null
+  if (step.value === 'cupid') return game.lovers === null
   return false
 })
-
-const hollowName = computed(() => {
-  if (step.value === 'guard') return '守衛'
-  if (step.value === 'witch') return '女巫'
-  if (step.value === 'seer') return '預言家'
+const blockedHint = computed(() => {
+  if (hollow.value) return `請稍候 ${HOLLOW_UNLOCK - hollowElapsed.value} 秒`
+  if (step.value === 'seer') return '請先選擇查驗對象'
+  if (step.value === 'cupid') return '請選擇兩位玩家'
   return ''
 })
-
-const nextLabel = computed(() => {
-  switch (step.value) {
-    case 'open':
-      return '下一步'
-    case 'guard':
-      return '守衛請閉眼・下一步'
-    case 'wolf':
-      return '狼人請閉眼・下一步'
-    case 'witch':
-      return '女巫請閉眼・下一步'
-    case 'seer':
-      return '預言家請閉眼・下一步'
-    default:
-      return '下一步'
-  }
-})
-
-const nextDisabled = computed(
-  () => step.value === 'seer' && !hollow.value && game.nightActions.seerTarget === null,
-)
 </script>
 
 <template>
-  <ScriptCard :line="game.currentScript" hint="讓所有人聽清楚後，再進行下一步。" />
+  <ScriptCard
+    :line="game.currentScript"
+    hint="讓所有人聽清楚後，再進行下一步。"
+    @replay="replay(game.options.voiceOn)"
+  />
 
   <section v-if="hollow" class="card">
-    <p class="muted no-m">{{ hollowName }}已經出局，這一步只是照常呼叫，直接進行下一步即可。</p>
-    <p class="tiny spaced">記得保持和平常一樣的停頓長度。</p>
+    <p class="muted no-m">{{ hollowName }}已經出局，這一步只是照常呼叫。</p>
+    <p class="tiny spaced">{{ HOLLOW_AUTO - hollowElapsed }} 秒後自動進入下一步。</p>
   </section>
 
   <section v-else-if="step === 'open'" class="card">
     <p class="muted no-m">確認全部玩家都閉上眼睛後，開始夜晚流程。</p>
+  </section>
+
+  <section v-else-if="step === 'cupid'" class="card">
+    <p class="eyebrow">連結哪兩位成為情侶</p>
+    <PlayerGrid :players="alive" :selected-ids="cupidPicks" @pick="pickLover" />
+    <p v-if="cupidPicks.length" class="tiny spaced">
+      已選：{{ cupidPicks.map(game.nameOf).join('、') }}
+    </p>
+    <p v-if="game.lovers" class="tiny spaced">
+      請拍醒這兩位互相確認身分，再讓他們閉眼。情侶其中一人死亡時，另一人會殉情。
+    </p>
   </section>
 
   <section v-else-if="step === 'guard'" class="card">
@@ -116,6 +179,22 @@ const nextDisabled = computed(
     />
     <button class="btn ghost spaced" @click="game.setAction('wolfTarget', null)">
       空刀（今晚不殺人）
+    </button>
+  </section>
+
+  <section v-else-if="step === 'wolfBeauty'" class="card">
+    <p class="eyebrow">狼美人魅惑誰</p>
+    <p class="muted">狼美人死亡時，被魅惑的人會殉情。</p>
+    <PlayerGrid
+      :players="alive"
+      :selected="game.nightActions.charmTarget"
+      @pick="game.setAction('charmTarget', $event)"
+    />
+    <p v-if="game.charmed !== null" class="tiny spaced">
+      目前被魅惑的是 {{ game.nameOf(game.charmed) }}，重新選擇會取代原本的對象。
+    </p>
+    <button class="btn ghost spaced" @click="game.setAction('charmTarget', null)">
+      今晚不更換魅惑對象
     </button>
   </section>
 
@@ -175,8 +254,8 @@ const nextDisabled = computed(
     <section v-if="seerTarget" class="result-panel">
       <p class="eyebrow">查驗結果</p>
       <p class="muted no-m">{{ seerTarget.name }} 的身分是</p>
-      <p class="big" :class="seerIsWolf ? 'wolf' : 'good'">
-        {{ seerIsWolf ? '狼人' : '好人' }}
+      <p class="big" :class="seerShowsWolf ? 'wolf' : 'good'">
+        {{ seerShowsWolf ? '狼人' : '好人' }}
       </p>
       <p class="tiny spaced">請用手勢（拇指向上／向下）告知預言家，不要念出聲音。</p>
     </section>
@@ -186,10 +265,25 @@ const nextDisabled = computed(
     </section>
   </template>
 
+  <section v-else-if="step === 'gravekeeper'" class="result-panel">
+    <p class="eyebrow">守墓人</p>
+    <template v-if="graveTarget">
+      <p class="muted no-m">昨天被投票出局的 {{ graveTarget.name }}</p>
+      <p class="big" :class="graveIsWolf ? 'wolf' : 'good'">
+        {{ graveIsWolf ? '是狼人' : '不是狼人' }}
+      </p>
+      <p class="tiny spaced">請用手勢告知守墓人，不要念出聲音。</p>
+    </template>
+    <template v-else>
+      <p class="muted no-m">昨天沒有人被投票出局，今晚沒有資訊可以給。</p>
+      <p class="tiny spaced">仍然請守墓人睜眼再閉眼，保持流程一致。</p>
+    </template>
+  </section>
+
   <BottomBar>
     <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">上一步</button>
     <button class="btn primary" :disabled="nextDisabled" @click="game.advanceNight()">
-      {{ nextDisabled ? '請先選擇查驗對象' : nextLabel }}
+      {{ nextDisabled ? blockedHint : nextLabel }}
     </button>
   </BottomBar>
 </template>

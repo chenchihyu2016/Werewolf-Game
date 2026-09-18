@@ -3,20 +3,22 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useGameStore } from '../../stores/game'
 import { ROLES, ROLE_ORDER } from '../../game/roles'
-import { MAX_PLAYERS, MIN_PLAYERS } from '../../game/presets'
+import { MAX_PLAYERS, MIN_PLAYERS, TIER_LABEL } from '../../game/presets'
 import type { RoleKey, SpeechMode } from '../../game/types'
 import BottomBar from '../../components/BottomBar.vue'
 import OptionToggle from '../../components/OptionToggle.vue'
+import { useSpeech, zhVoices } from '../../composables/useSpeech'
 
 const game = useGameStore()
 const showAllRoles = ref(false)
+const { sayNow } = useSpeech()
+
+function previewVoice() {
+  sayNow('天黑請閉眼。狼人請睜眼。', true)
+}
 
 const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i)
 
-/**
- * 十四個角色一次攤開會直接嚇跑第一次玩的人，
- * 所以預設只顯示這個板子用到的角色，其餘收在「更多角色」裡。
- */
 const visibleRoles = computed<RoleKey[]>(() =>
   showAllRoles.value
     ? ROLE_ORDER
@@ -26,9 +28,9 @@ const visibleRoles = computed<RoleKey[]>(() =>
 const activeBoard = computed(() => game.boardsForCount.find((b) => b.id === game.boardId))
 
 const speechModes: { value: SpeechMode; label: string }[] = [
+  { value: 'none', label: '不計時' },
   { value: 'countdown', label: '倒數' },
   { value: 'stopwatch', label: '碼表' },
-  { value: 'none', label: '不計時' },
 ]
 
 const teamTag = (role: RoleKey) => {
@@ -73,7 +75,7 @@ const teamTag = (role: RoleKey) => {
           @click="game.applyBoard(b.id)"
         >
           <b>{{ b.label }}</b>
-          <span class="tier">{{ b.tier === 'novice' ? '新手' : '進階' }}</span>
+          <span class="tier" :class="b.tier">{{ TIER_LABEL[b.tier] }}</span>
         </button>
         <button class="board" :class="{ sel: game.boardId === 'custom' }" disabled>
           <b>自訂</b>
@@ -212,8 +214,35 @@ const teamTag = (role: RoleKey) => {
       </div>
     </section>
 
+    <section class="card">
+      <p class="eyebrow">六・語音</p>
+      <div class="roleline">
+        <span class="nm">使用的語音</span>
+        <select
+          id="voice-select"
+          class="select"
+          :value="game.options.voiceName ?? ''"
+          @change="game.setOption('voiceName', ($event.target as HTMLSelectElement).value || null)"
+        >
+          <option value="">自動挑選</option>
+          <option v-for="v in zhVoices" :key="v.name" :value="v.name">
+            {{ v.name }}（{{ v.lang }}）
+          </option>
+        </select>
+      </div>
+      <button class="btn ghost more" @click="previewVoice">試聽</button>
+
+      <OptionToggle
+        title="狼嚎循環播放"
+        desc="天黑後持續循環，直到按上方的「狼嚎」關閉為止。循環時音量會自動降低，避免蓋掉法官語音。關閉此項則只在天黑響一次。"
+        :model-value="game.options.howlLoop"
+        @update:model-value="game.setOption('howlLoop', $event)"
+      />
+    </section>
+
     <div class="btn-row">
-      <RouterLink class="btn ghost" to="/rules">角色與規則說明</RouterLink>
+      <RouterLink class="btn ghost" to="/rules">角色與規則</RouterLink>
+      <RouterLink class="btn ghost" to="/glossary">專有名詞速查</RouterLink>
       <RouterLink class="btn ghost" to="/records">MVP 紀錄</RouterLink>
     </div>
   </div>
@@ -299,6 +328,14 @@ const teamTag = (role: RoleKey) => {
 .board .tier {
   color: var(--faint);
   font-size: 12px;
+}
+
+.board .tier.advanced {
+  color: var(--gold-dim);
+}
+
+.board .tier.expert {
+  color: var(--violet);
 }
 
 .board:disabled {
@@ -410,6 +447,17 @@ const teamTag = (role: RoleKey) => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.select {
+  max-width: 62%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
 }
 
 .names input {

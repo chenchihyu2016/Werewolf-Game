@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import type { Player } from '../game/types'
 
-defineProps<{
+const props = defineProps<{
   players: Player[]
   selected?: number | null
+  selectedIds?: number[]
   disabledIds?: number[]
 }>()
+
+const isSelected = (id: number) =>
+  props.selected === id || (props.selectedIds?.includes(id) ?? false)
 
 defineEmits<{ pick: [id: number] }>()
 </script>
@@ -16,7 +20,7 @@ defineEmits<{ pick: [id: number] }>()
       v-for="p in players"
       :key="p.id"
       class="pbtn"
-      :class="{ sel: selected === p.id, dead: !p.alive }"
+      :class="{ sel: isSelected(p.id), dead: !p.alive }"
       :disabled="disabledIds?.includes(p.id)"
       @click="$emit('pick', p.id)"
     >

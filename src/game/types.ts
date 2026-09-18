@@ -16,7 +16,6 @@ export type RoleKey =
 
 export type Team = 'good' | 'wolf'
 
-/** 死因會影響後續技能能不能發動（例如獵人被毒不能開槍），所以必須記錄。 */
 export type DeathCause =
   'wolf' | 'poison' | 'vote' | 'hunter' | 'knight' | 'whiteWolfKing' | 'lover' | 'charm'
 
@@ -28,7 +27,6 @@ export interface Player {
   alive: boolean
   cause: DeathCause | null
   deadOn: string | null
-  /** 白痴翻牌後失去投票權 */
   canVote: boolean
   idiotRevealed: boolean
 }
@@ -48,6 +46,9 @@ export interface GameOptions {
   speechMode: SpeechMode
   speechSeconds: number
   voiceOn: boolean
+  voiceName: string | null
+  howlOn: boolean
+  howlLoop: boolean
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -58,7 +59,10 @@ export const DEFAULT_OPTIONS: GameOptions = {
   hunterBlockedByPoison: true,
   callDeadRoles: true,
   hiddenWolfTriggersBear: false,
-  speechMode: 'countdown',
-  speechSeconds: 90,
+  speechMode: 'none',
+  speechSeconds: 120,
   voiceOn: true,
+  voiceName: null,
+  howlOn: true,
+  howlLoop: true,
 }

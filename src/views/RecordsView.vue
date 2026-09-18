@@ -40,7 +40,7 @@ function clearAll() {
         <div v-for="r in [...records.list].reverse()" :key="r.at" class="rec">
           <span class="g">第 {{ r.round }} 局</span>
           <span class="nm">{{ r.name }}</span>
-          <span class="why">{{ r.role }}{{ r.tag ? ` ・ ${r.tag}` : '' }}</span>
+          <span class="why">{{ r.role }}</span>
         </div>
       </section>
 

@@ -19,6 +19,7 @@ export default ts.config(
   {
     rules: {
       'vue/multi-word-component-names': 'off',
+      'no-empty': ['error', { allowEmptyCatch: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },

@@ -1,15 +1,28 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, watch } from 'vue'
 import { useGameStore } from './stores/game'
-import { unlockSpeech } from './composables/useSpeech'
+import { refreshVoices, setPreferredVoice, unlockSpeech } from './composables/useSpeech'
+import { unlockHowl } from './composables/useHowl'
 
 const game = useGameStore()
 
+watch(
+  () => game.options.voiceName,
+  (name) => setPreferredVoice(name),
+  { immediate: true },
+)
+
 onMounted(() => {
-  // 誤觸重整後回到當下那一步，而不是整局歸零
+  refreshVoices()
   game.restore()
-  // iOS 需要在使用者手勢裡解開語音權限
-  window.addEventListener('pointerdown', () => unlockSpeech(), { once: true })
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      unlockSpeech()
+      unlockHowl()
+    },
+    { once: true },
+  )
 })
 </script>
 

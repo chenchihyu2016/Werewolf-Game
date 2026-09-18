@@ -1,11 +1,15 @@
 <script setup lang="ts">
 defineProps<{ line: string; hint?: string }>()
+defineEmits<{ replay: [] }>()
 </script>
 
 <template>
   <div class="script">
     <p class="line">{{ line }}</p>
-    <p v-if="hint" class="hint">{{ hint }}</p>
+    <div class="foot">
+      <p v-if="hint" class="hint">{{ hint }}</p>
+      <button class="replay" @click="$emit('replay')">重播</button>
+    </div>
   </div>
 </template>
 
@@ -22,14 +26,39 @@ defineProps<{ line: string; hint?: string }>()
 .line {
   margin: 0;
   font-family: var(--serif);
-  font-size: 23px;
-  line-height: 1.55;
+  font-size: 30px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
   text-wrap: balance;
 }
 
+@media (min-width: 420px) {
+  .line {
+    font-size: 34px;
+  }
+}
+
+.foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+}
+
 .hint {
-  margin: 10px 0 0;
+  flex: 1;
+  margin: 0;
   color: var(--muted);
   font-size: 13.5px;
+}
+
+.replay {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
 }
 </style>

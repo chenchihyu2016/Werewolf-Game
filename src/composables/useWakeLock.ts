@@ -2,15 +2,12 @@ import { onScopeDispose, ref } from 'vue'
 
 type WakeLockSentinel = { release: () => Promise<void> }
 
-/**
- * 防止螢幕自動鎖定。一局狼人殺中間法官常常好幾分鐘沒碰螢幕，
- * 鎖屏會直接中斷語音。
- */
 export function useWakeLock() {
   const active = ref(false)
   let sentinel: WakeLockSentinel | null = null
+  let wanted = false
 
-  async function request() {
+  async function acquire() {
     const nav = navigator as Navigator & {
       wakeLock?: { request: (t: 'screen') => Promise<WakeLockSentinel> }
     }
@@ -23,17 +20,29 @@ export function useWakeLock() {
     }
   }
 
+  async function request() {
+    wanted = true
+    await acquire()
+  }
+
   async function release() {
+    wanted = false
     try {
       await sentinel?.release()
-    } catch {
-      /* noop */
-    }
+    } catch {}
     sentinel = null
     active.value = false
   }
 
+  // The spec drops the lock whenever the document is hidden, and never restores it.
+  // Without this the screen sleeps once mid-game and stays sleepy for the rest of it.
+  const onVisibility = () => {
+    if (wanted && document.visibilityState === 'visible') void acquire()
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+
   onScopeDispose(() => {
+    document.removeEventListener('visibilitychange', onVisibility)
     void release()
   })
 

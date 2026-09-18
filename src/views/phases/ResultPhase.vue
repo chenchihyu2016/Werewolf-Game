@@ -10,17 +10,6 @@ import PlayerGrid from '../../components/PlayerGrid.vue'
 const game = useGameStore()
 const records = useRecordsStore()
 
-const MVP_TAGS = [
-  '神級推理',
-  '帶隊成功',
-  '演技驚人',
-  '關鍵一票',
-  '犧牲自己',
-  '搞笑擔當',
-  '一刀致命',
-  '臨危不亂',
-]
-
 const title = computed(() => {
   if (game.winner === 'good') return '好人陣營獲勝'
   if (game.winner === 'wolf') return '狼人陣營獲勝'
@@ -40,7 +29,6 @@ function saveAndNext() {
       round: game.round,
       name: mvp.name,
       role: ROLES[mvp.role].name,
-      tag: game.mvpTag ?? '',
       winner: game.winner,
       at: Date.now(),
     })
@@ -68,18 +56,6 @@ function saveAndNext() {
     <p class="eyebrow">選出本局 MVP</p>
     <p class="muted">由大家一起喊，法官點下去就好。</p>
     <PlayerGrid :players="game.players" :selected="game.mvpPick" @pick="game.setMvp" />
-    <p class="eyebrow tags-label">理由（選填）</p>
-    <div class="tags">
-      <button
-        v-for="t in MVP_TAGS"
-        :key="t"
-        class="tag"
-        :class="{ sel: game.mvpTag === t }"
-        @click="game.setMvpTag(t)"
-      >
-        {{ t }}
-      </button>
-    </div>
   </section>
 
   <div class="btn-row spaced">
@@ -127,31 +103,5 @@ function saveAndNext() {
 .nm.dead {
   opacity: 0.5;
   text-decoration: line-through;
-}
-
-.tags-label {
-  margin-top: 16px;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tag {
-  padding: 7px 13px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 13.5px;
-}
-
-.tag.sel {
-  border-color: var(--violet);
-  background: var(--violet);
-  color: #100c22;
-  font-weight: 700;
 }
 </style>

@@ -14,7 +14,6 @@ const game = useGameStore()
 const wakeLock = useWakeLock()
 const showRoster = ref(false)
 
-// 一局中間法官常常好幾分鐘沒碰螢幕，鎖屏會直接中斷語音
 watch(
   () => game.phase,
   (p) => {

@@ -1,7 +1,3 @@
-/*
- * 單一深色主題：這個工具幾乎只會在昏暗的房間裡、手機平放在桌上使用，
- * 亮色版在現場會刺眼，所以刻意不做主題切換。
- */
 :root {
   --ground: #0a0c16;
   --surface: #141829;
@@ -76,7 +72,6 @@ img {
   max-width: 100%;
 }
 
-/* ---- 共用元件 ---- */
 .app-shell {
   max-width: 600px;
   margin: 0 auto;
@@ -187,8 +182,15 @@ img {
 
 .result-panel .big {
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40px;
+  line-height: 1.3;
   letter-spacing: 0.06em;
+}
+
+@media (min-width: 420px) {
+  .result-panel .big {
+    font-size: 46px;
+  }
 }
 
 .big.wolf {

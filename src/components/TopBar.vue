@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGameStore } from '../stores/game'
+import { useHowl } from '../composables/useHowl'
+import { useSpeech } from '../composables/useSpeech'
 
 const game = useGameStore()
+const howl = useHowl()
+const { stopAll } = useSpeech()
 const emit = defineEmits<{ roster: [] }>()
+
+const confirmRestart = ref(false)
 
 const label = computed(() => {
   switch (game.phase) {
@@ -19,6 +25,22 @@ const label = computed(() => {
       return `第 ${game.round} 局`
   }
 })
+
+const inGame = computed(() => game.phase !== 'setup')
+
+function toggleHowl() {
+  const next = !game.options.howlOn
+  game.setOption('howlOn', next)
+  if (!next) howl.stop()
+  else if (inGame.value && game.options.howlLoop) void howl.play(true, true)
+}
+
+function doRestart() {
+  stopAll()
+  howl.stop()
+  game.backToSetup(false)
+  confirmRestart.value = false
+}
 </script>
 
 <template>
@@ -27,8 +49,8 @@ const label = computed(() => {
       <span class="dot" />
       {{ label }}
     </span>
-    <span v-if="game.players.length" class="muted count">
-      存活 {{ game.alivePlayers.length }} / {{ game.players.length }}
+    <span v-if="game.players.length" class="count">
+      {{ game.alivePlayers.length }}/{{ game.players.length }}
     </span>
     <span class="spacer" />
     <button
@@ -36,10 +58,26 @@ const label = computed(() => {
       :class="{ on: game.options.voiceOn }"
       @click="game.setOption('voiceOn', !game.options.voiceOn)"
     >
-      {{ game.options.voiceOn ? '語音開' : '靜音' }}
+      {{ game.options.voiceOn ? '語音' : '靜音' }}
     </button>
+    <button class="icon" :class="{ on: game.options.howlOn }" @click="toggleHowl">狼嚎</button>
     <button v-if="game.players.length" class="icon" @click="emit('roster')">名單</button>
+    <button v-if="inGame" class="icon warn" @click="confirmRestart = true">重開</button>
   </header>
+
+  <div v-if="confirmRestart" class="scrim" @click.self="confirmRestart = false">
+    <div class="sheet">
+      <h2>結束這一局？</h2>
+      <p class="muted">
+        會回到設定畫面，目前這局的進度全部消失。玩家名單、板子與規則設定會保留， MVP
+        紀錄也不受影響。
+      </p>
+      <div class="btn-row">
+        <button class="btn ghost" @click="confirmRestart = false">取消，繼續遊戲</button>
+        <button class="btn danger" @click="doRestart">確定結束</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -48,11 +86,12 @@ const label = computed(() => {
   top: env(safe-area-inset-top, 0px);
   z-index: 40;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   margin-bottom: 14px;
   padding: 12px 0 10px;
-  background: linear-gradient(var(--ground) 72%, rgba(10, 12, 22, 0));
+  background: linear-gradient(var(--ground) 78%, rgba(10, 12, 22, 0));
 }
 
 .phase {
@@ -78,7 +117,10 @@ const label = computed(() => {
 }
 
 .count {
+  color: var(--faint);
+  font-family: var(--mono);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .spacer {
@@ -86,17 +128,53 @@ const label = computed(() => {
 }
 
 .icon {
-  padding: 7px 11px;
+  padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .icon.on {
   border-color: var(--gold-dim);
   color: var(--gold);
+}
+
+.icon.warn {
+  border-color: #5a2a30;
+  color: var(--blood);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(5, 6, 12, 0.78);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 600px;
+  padding: 22px 18px;
+  padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+}
+
+.sheet h2 {
+  margin-bottom: 10px;
+  font-size: 21px;
+}
+
+.sheet .muted {
+  margin: 0 0 18px;
 }
 </style>

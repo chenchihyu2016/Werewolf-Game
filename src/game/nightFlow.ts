@@ -3,12 +3,6 @@ import type { GameOptions, Player, RoleKey } from './types'
 export type NightStepId =
   'open' | 'cupid' | 'guard' | 'wolf' | 'wolfBeauty' | 'witch' | 'seer' | 'gravekeeper' | 'dawn'
 
-/**
- * 依場上角色組出今晚的流程。
- *
- * callDeadRoles 開啟時，即使該角色已出局仍保留步驟 —— 否則玩家閉著眼睛
- * 也能從「今晚少念了一段」推出那個角色已經死了。
- */
 export function buildNightSteps(
   players: Player[],
   opts: GameOptions,

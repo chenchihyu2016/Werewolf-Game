@@ -19,7 +19,7 @@ import { dawnScript, nightScript } from '../game/lines'
 const SESSION_KEY = 'werewolf-judge:session'
 
 export type Phase = 'setup' | 'deal' | 'night' | 'day' | 'result'
-export type DayStep = 'reveal' | 'hunter' | 'speech' | 'vote'
+export type DayStep = 'reveal' | 'idiot' | 'hunter' | 'speech' | 'vote'
 
 const defaultNames = (n: number) => Array.from({ length: n }, (_, i) => `玩家${i + 1}`)
 
@@ -33,14 +33,12 @@ function shuffle<T>(input: T[]): T[] {
 }
 
 export const useGameStore = defineStore('game', () => {
-  /* ---------------- 設定 ---------------- */
   const playerCount = ref(9)
   const boardId = ref(BOARDS[9][0].id)
   const counts = ref<Partial<Record<RoleKey, number>>>({ ...BOARDS[9][0].counts })
   const names = ref<string[]>(defaultNames(9))
   const options = ref<GameOptions>({ ...DEFAULT_OPTIONS })
 
-  /* ---------------- 局內 ---------------- */
   const phase = ref<Phase>('setup')
   const players = ref<Player[]>([])
   const round = ref(1)
@@ -59,12 +57,14 @@ export const useGameStore = defineStore('game', () => {
   const dayStep = ref<DayStep>('reveal')
   const dayDeaths = ref<DeathSeed[]>([])
   const idiotRevealedToday = ref<number[]>([])
-  const pendingHunter = ref<number | null>(null)
+  const pendingHunters = ref<number[]>([])
+  const pendingHunter = computed(() => pendingHunters.value[0] ?? null)
   const hunterFromVote = ref(false)
   const bearGrowl = ref<boolean | null>(null)
   const speechIndex = ref(0)
   const voteTarget = ref<number | null>(null)
   const voteChosen = ref(false)
+  const lastVotedOut = ref<number | null>(null)
 
   const winner = ref<Winner>(null)
   const mvpPick = ref<number | null>(null)
@@ -72,7 +72,6 @@ export const useGameStore = defineStore('game', () => {
 
   const history = ref<string[]>([])
 
-  /* ---------------- 讀取／保存 ---------------- */
   type Snapshot = Record<string, unknown>
 
   function serialize(): string {
@@ -98,12 +97,13 @@ export const useGameStore = defineStore('game', () => {
       dayStep: dayStep.value,
       dayDeaths: dayDeaths.value,
       idiotRevealedToday: idiotRevealedToday.value,
-      pendingHunter: pendingHunter.value,
+      pendingHunters: pendingHunters.value,
       hunterFromVote: hunterFromVote.value,
       bearGrowl: bearGrowl.value,
       speechIndex: speechIndex.value,
       voteTarget: voteTarget.value,
       voteChosen: voteChosen.value,
+      lastVotedOut: lastVotedOut.value,
       winner: winner.value,
       mvpPick: mvpPick.value,
       mvpTag: mvpTag.value,
@@ -134,24 +134,22 @@ export const useGameStore = defineStore('game', () => {
     dayStep.value = s.dayStep
     dayDeaths.value = s.dayDeaths
     idiotRevealedToday.value = s.idiotRevealedToday
-    pendingHunter.value = s.pendingHunter
+    pendingHunters.value = s.pendingHunters ?? []
     hunterFromVote.value = s.hunterFromVote
     bearGrowl.value = s.bearGrowl
     speechIndex.value = s.speechIndex
     voteTarget.value = s.voteTarget
     voteChosen.value = s.voteChosen
+    lastVotedOut.value = s.lastVotedOut ?? null
     winner.value = s.winner
     mvpPick.value = s.mvpPick
     mvpTag.value = s.mvpTag
   }
 
-  /** 誤觸重新整理是現場最常見的意外，狀態寫進 sessionStorage 才能續玩。 */
   function persist() {
     try {
       sessionStorage.setItem(SESSION_KEY, serialize())
-    } catch {
-      /* noop */
-    }
+    } catch {}
   }
 
   function restore(): boolean {
@@ -179,7 +177,6 @@ export const useGameStore = defineStore('game', () => {
 
   const canUndo = computed(() => history.value.length > 0)
 
-  /* ---------------- 查詢 ---------------- */
   const alivePlayers = computed(() => players.value.filter((p) => p.alive))
   const boardsForCount = computed(() => BOARDS[playerCount.value] ?? [])
   const total = computed(() => countsTotal(counts.value))
@@ -191,10 +188,8 @@ export const useGameStore = defineStore('game', () => {
   const nameOf = (id: number | null) => byId(id)?.name ?? '—'
   const roleExists = (role: RoleKey) => players.value.some((p) => p.role === role)
   const roleAlive = (role: RoleKey) => players.value.some((p) => p.role === role && p.alive)
-  /** callDeadRoles 開啟時，已出局角色的步驟仍會出現，但不需要選目標 */
   const stepIsHollow = (role: RoleKey) => roleExists(role) && !roleAlive(role)
 
-  /* ---------------- 設定階段 ---------------- */
   function setPlayerCount(n: number) {
     const old = [...names.value]
     playerCount.value = n
@@ -225,7 +220,6 @@ export const useGameStore = defineStore('game', () => {
     options.value = { ...options.value, [key]: value }
   }
 
-  /* ---------------- 開局 ---------------- */
   function startGame() {
     const deck: RoleKey[] = []
     ;(Object.keys(counts.value) as RoleKey[]).forEach((role) => {
@@ -268,7 +262,6 @@ export const useGameStore = defineStore('game', () => {
     }
   }
 
-  /* ---------------- 夜晚 ---------------- */
   function beginNight() {
     night.value += 1
     nightActions.value = emptyNightActions()
@@ -288,6 +281,11 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
+  function setLovers(a: number, b: number) {
+    lovers.value = a === b ? null : [a, b]
+    persist()
+  }
+
   function advanceNight() {
     snapshot()
     if (currentStep.value === 'witch') {
@@ -304,21 +302,15 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function resolveDawn() {
-    const seeds = resolveNightSeeds(nightActions.value, options.value)
-    const outcome = applyDeaths(players.value, seeds, {
-      opts: options.value,
-      dayLabel: `第 ${night.value} 夜`,
-      lovers: lovers.value,
-      charmed: charmed.value,
-      wolfBeautyId: players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null,
-    })
-
-    if (nightActions.value.guardTarget !== null) lastGuard.value = nightActions.value.guardTarget
     if (nightActions.value.charmTarget !== null) charmed.value = nightActions.value.charmTarget
+    if (nightActions.value.guardTarget !== null) lastGuard.value = nightActions.value.guardTarget
+
+    const seeds = resolveNightSeeds(nightActions.value, options.value)
+    const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 夜`))
 
     dayDeaths.value = outcome.died
     idiotRevealedToday.value = outcome.idiotRevealed
-    pendingHunter.value = outcome.pending[0]?.playerId ?? null
+    pendingHunters.value = outcome.pending.map((a) => a.playerId)
     hunterFromVote.value = false
 
     const bear = players.value.find((p) => p.role === 'bear')
@@ -334,7 +326,6 @@ export const useGameStore = defineStore('game', () => {
 
   const dawnLine = computed(() => dawnScript(dayDeaths.value.map((d) => nameOf(d.id))))
 
-  /* ---------------- 白天 ---------------- */
   function settleOrContinue(afterVote: boolean): boolean {
     const w = checkWin(players.value, options.value, lovers.value)
     if (w) {
@@ -343,7 +334,7 @@ export const useGameStore = defineStore('game', () => {
       persist()
       return true
     }
-    if (pendingHunter.value !== null) {
+    if (pendingHunters.value.length > 0) {
       hunterFromVote.value = afterVote
       dayStep.value = 'hunter'
       persist()
@@ -363,7 +354,7 @@ export const useGameStore = defineStore('game', () => {
   function hunterShoot(targetId: number | null) {
     snapshot()
     const fromVote = hunterFromVote.value
-    pendingHunter.value = null
+    pendingHunters.value = pendingHunters.value.slice(1)
     if (targetId !== null) {
       const outcome = applyDeaths(players.value, [{ id: targetId, cause: 'hunter' }], {
         opts: options.value,
@@ -373,7 +364,7 @@ export const useGameStore = defineStore('game', () => {
         wolfBeautyId: players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null,
       })
       dayDeaths.value = [...dayDeaths.value, ...outcome.died]
-      pendingHunter.value = outcome.pending[0]?.playerId ?? null
+      pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
     }
     if (settleOrContinue(fromVote)) return
     if (fromVote) {
@@ -419,13 +410,58 @@ export const useGameStore = defineStore('game', () => {
         wolfBeautyId: players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null,
       })
       idiotRevealedToday.value = outcome.idiotRevealed
-      pendingHunter.value = outcome.pending[0]?.playerId ?? null
+      pendingHunters.value = outcome.pending.map((a) => a.playerId)
+      lastVotedOut.value = outcome.died.length > 0 ? voteTarget.value : null
+      if (outcome.idiotRevealed.length > 0) {
+        dayStep.value = 'idiot'
+        persist()
+        return
+      }
+    } else {
+      lastVotedOut.value = null
+      idiotRevealedToday.value = []
     }
     if (settleOrContinue(true)) return
     beginNight()
   }
 
-  /* ---------------- 結算 ---------------- */
+  function afterIdiotReveal() {
+    snapshot()
+    beginNight()
+  }
+
+  function detonate(selfId: number, takeId: number | null) {
+    snapshot()
+    const self = byId(selfId)
+    if (!self || ROLES[self.role].team !== 'wolf') return
+    const seeds = [{ id: selfId, cause: 'whiteWolfKing' as const }]
+    if (self.role === 'whiteWolfKing' && takeId !== null) {
+      seeds.push({ id: takeId, cause: 'whiteWolfKing' as const })
+    }
+    const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 天`))
+    dayDeaths.value = [...dayDeaths.value, ...outcome.died]
+    pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
+    if (settleOrContinue(true)) return
+    beginNight()
+  }
+
+  function knightDuel(targetId: number) {
+    snapshot()
+    const knight = players.value.find((p) => p.role === 'knight' && p.alive)
+    const target = byId(targetId)
+    if (!knight || !target) return
+    const loser = ROLES[target.role].team === 'wolf' ? target.id : knight.id
+    const outcome = applyDeaths(
+      players.value,
+      [{ id: loser, cause: 'knight' }],
+      deathCtx(`第 ${night.value} 天`),
+    )
+    dayDeaths.value = [...dayDeaths.value, ...outcome.died]
+    pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
+    if (settleOrContinue(true)) return
+    beginNight()
+  }
+
   function setMvp(id: number) {
     mvpPick.value = id
     persist()
@@ -435,7 +471,6 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
-  /** 回到設定畫面全部重來，保留名單、板子與規則設定。 */
   function backToSetup(nextRound = false) {
     if (nextRound) round.value += 1
     phase.value = 'setup'
@@ -443,7 +478,7 @@ export const useGameStore = defineStore('game', () => {
     night.value = 0
     dayDeaths.value = []
     idiotRevealedToday.value = []
-    pendingHunter.value = null
+    pendingHunters.value = []
     bearGrowl.value = null
     winner.value = null
     mvpPick.value = null
@@ -456,8 +491,17 @@ export const useGameStore = defineStore('game', () => {
 
   const roleName = (role: RoleKey) => ROLES[role].name
 
+  const wolfBeautyId = () => players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null
+
+  const deathCtx = (label: string) => ({
+    opts: options.value,
+    dayLabel: label,
+    lovers: lovers.value,
+    charmed: charmed.value,
+    wolfBeautyId: wolfBeautyId(),
+  })
+
   return {
-    // 設定
     playerCount,
     boardId,
     counts,
@@ -471,7 +515,6 @@ export const useGameStore = defineStore('game', () => {
     adjustRole,
     setNames,
     setOption,
-    // 局內
     phase,
     players,
     round,
@@ -497,11 +540,11 @@ export const useGameStore = defineStore('game', () => {
     speechIndex,
     voteTarget,
     voteChosen,
+    lastVotedOut,
     dawnLine,
     winner,
     mvpPick,
     mvpTag,
-    // 動作
     startGame,
     dealNext,
     beginNight,
@@ -513,6 +556,10 @@ export const useGameStore = defineStore('game', () => {
     toVote,
     chooseVote,
     castVote,
+    setLovers,
+    afterIdiotReveal,
+    detonate,
+    knightDuel,
     setMvp,
     setMvpTag,
     backToSetup,
@@ -520,7 +567,6 @@ export const useGameStore = defineStore('game', () => {
     canUndo,
     restore,
     persist,
-    // 工具
     byId,
     nameOf,
     roleName,

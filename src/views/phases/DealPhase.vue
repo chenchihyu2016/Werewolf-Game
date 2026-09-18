@@ -15,7 +15,6 @@ const roleColor = computed(() => {
   return role.value.god ? 'var(--violet)' : 'var(--sage)'
 })
 
-// 換下一位時必須重新長按，不能讓上一個人的牌留在畫面上
 watch(
   () => game.dealIndex,
   () => (seen.value = false),

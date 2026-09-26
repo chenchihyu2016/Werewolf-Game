@@ -117,7 +117,8 @@ export const useGameStore = defineStore('game', () => {
     boardId.value = s.boardId
     counts.value = s.counts
     names.value = s.names
-    options.value = s.options
+    // older saves predate newer option keys, so fill the gaps from defaults
+    options.value = { ...DEFAULT_OPTIONS, ...(s.options as Partial<GameOptions>) }
     phase.value = s.phase
     players.value = s.players
     round.value = s.round

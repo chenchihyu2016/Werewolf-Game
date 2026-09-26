@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useGameStore } from '../stores/game'
 import { ROLES, ROLE_ORDER } from '../game/roles'
@@ -21,6 +21,21 @@ const teamColor = (role: RoleKey) => {
   return def.god ? 'var(--violet)' : 'var(--sage)'
 }
 
+const PIN_KEY = 'werewolf-judge:pinned-role'
+const pinned = ref<RoleKey | null>(null)
+try {
+  const saved = localStorage.getItem(PIN_KEY) as RoleKey | null
+  if (saved && saved in ROLES) pinned.value = saved
+} catch {}
+
+function togglePin(role: RoleKey) {
+  pinned.value = pinned.value === role ? null : role
+  try {
+    if (pinned.value) localStorage.setItem(PIN_KEY, pinned.value)
+    else localStorage.removeItem(PIN_KEY)
+  } catch {}
+}
+
 const winText = computed(() =>
   game.options.winMode === 'side'
     ? '屠邊：狼人殺光所有「神職」或殺光所有「平民」就獲勝；好人把狼人全部票出就獲勝。'
@@ -36,11 +51,38 @@ const winText = computed(() =>
       <p class="muted">給第一次玩的人：你只要記住自己那一行就夠了。</p>
     </header>
 
+    <section v-if="pinned" class="card spaced pinned-card">
+      <p class="eyebrow">我的角色</p>
+      <div class="role pinned">
+        <div class="role-head">
+          <b :style="{ color: teamColor(pinned) }">{{ ROLES[pinned].name }}</b>
+          <button class="pin on" :aria-pressed="true" @click="togglePin(pinned)">取消釘選</button>
+        </div>
+        <p class="tiny">{{ ROLES[pinned].summary }}</p>
+        <p class="tiny strategy"><span>建議打法</span>{{ ROLES[pinned].strategy }}</p>
+      </div>
+    </section>
+
     <section v-for="tier in tiers" :key="tier.key" class="card spaced">
       <p class="eyebrow">{{ tier.label }}</p>
       <p class="tiny tier-note">{{ tier.note }}</p>
-      <div v-for="role in byTier(tier.key)" :key="role" class="role">
-        <b :style="{ color: teamColor(role) }">{{ ROLES[role].name }}</b>
+      <div
+        v-for="role in byTier(tier.key)"
+        :key="role"
+        class="role"
+        :class="{ pinned: pinned === role }"
+      >
+        <div class="role-head">
+          <b :style="{ color: teamColor(role) }">{{ ROLES[role].name }}</b>
+          <button
+            class="pin"
+            :class="{ on: pinned === role }"
+            :aria-pressed="pinned === role"
+            @click="togglePin(role)"
+          >
+            {{ pinned === role ? '已釘選' : '釘選' }}
+          </button>
+        </div>
         <p class="tiny">{{ ROLES[role].summary }}</p>
         <p class="tiny strategy"><span>建議打法</span>{{ ROLES[role].strategy }}</p>
       </div>
@@ -122,6 +164,39 @@ const winText = computed(() =>
 
 .role:last-child {
   border-bottom: 0;
+}
+
+.role.pinned {
+  margin: 8px -10px;
+  padding: 14px 10px;
+  border: 2px solid var(--sage);
+  border-radius: 12px;
+}
+
+.role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pin {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pin.on {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+.pinned-card .role.pinned {
+  margin: 0;
 }
 
 .role b {

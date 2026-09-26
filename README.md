@@ -50,16 +50,24 @@ src/
 所以 `deaths.ts` 用佇列逐一展開，需要玩家再選一次目標的技能（獵人）
 則回報到 `pending`，由互動層拿到選擇後再餵新的種子進來。
 
-## 換掉狼嚎音效
+## 夜晚配樂
 
-把 mp3 放到 `public/audio/howl.mp3`，重新 build 就會自動改用它；找不到檔案時會退回內建的
-Web Audio 合成音。
+開始頁面可以選擇三種夜晚配樂，天黑後循環播放，天亮時自動停止。音檔放在 `public/audio/`，
+檔名對應寫在 `src/composables/useHowl.ts` 的 `NIGHT_SOUND_FILES`：
 
-- 檔名與路徑固定，程式不會去找其他名字
-- 建議控制在 1MB 以內，音檔會整包進 `dist/`
-- 設定頁的「狼嚎循環播放」決定是持續循環還是只在天黑響一次；循環時音量會自動降到 35%，
-  避免蓋掉法官語音
-- 循環播放要停下來，按上方工具列的「狼嚎」即可
+| 選項 | 檔案 |
+|---|---|
+| 狼嚎 | `howl.mp3` |
+| 鋼琴 | `The quiet beauty of everyday life Piano Playlist.mp3` |
+| 雪落 | `øneheart x reidenshi - snowfall.mp3` |
+
+- 換音檔時，檔名要跟 `NIGHT_SOUND_FILES` 一致，程式不會去找其他名字
+- 打開 app 時會在背景把三個音檔下載進瀏覽器的 Cache Storage，之後重新整理也不會再下載。
+  **用同樣的檔名換掉音檔時，要把 `useHowl.ts` 的 `CACHE_NAME` 改成新的版本號**，不然玩家會一直播舊的檔案
+- 每個配樂各自記住上次停下的秒數（存在 localStorage），下一晚或下一局從那裡繼續播
+- 音檔會整包進 `dist/`，越大玩家第一次載入越久
+- 找不到音檔時會退回內建的 Web Audio 合成狼嚎
+- 要在夜晚中途停下來，按上方工具列的「配樂」
 
 ## 部署到 GitHub Pages
 

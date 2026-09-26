@@ -32,7 +32,7 @@ function toggleHowl() {
   const next = !game.options.howlOn
   game.setOption('howlOn', next)
   if (!next) howl.stop()
-  else if (inGame.value && game.options.howlLoop) void howl.play(true, true)
+  else if (game.phase === 'night') void howl.play(true, game.options.nightSound)
 }
 
 function doRestart() {
@@ -60,7 +60,7 @@ function doRestart() {
     >
       {{ game.options.voiceOn ? '語音' : '靜音' }}
     </button>
-    <button class="icon" :class="{ on: game.options.howlOn }" @click="toggleHowl">狼嚎</button>
+    <button class="icon" :class="{ on: game.options.howlOn }" @click="toggleHowl">配樂</button>
     <button v-if="game.players.length" class="icon" @click="emit('roster')">名單</button>
     <button v-if="inGame" class="icon warn" @click="confirmRestart = true">重開</button>
   </header>

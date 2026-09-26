@@ -33,6 +33,7 @@ export interface Player {
 
 export type WinMode = 'side' | 'all'
 export type SpeechMode = 'countdown' | 'stopwatch' | 'none'
+export type NightSound = 'howl' | 'piano' | 'snowfall'
 export type Winner = 'good' | 'wolf' | 'lovers' | null
 
 export interface GameOptions {
@@ -48,7 +49,8 @@ export interface GameOptions {
   voiceOn: boolean
   voiceName: string | null
   howlOn: boolean
-  howlLoop: boolean
+  nightSound: NightSound
+  godMinSeconds: number
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -64,5 +66,6 @@ export const DEFAULT_OPTIONS: GameOptions = {
   voiceOn: true,
   voiceName: null,
   howlOn: true,
-  howlLoop: true,
+  nightSound: 'howl',
+  godMinSeconds: 15,
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch } from 'vue'
 import { useGameStore } from '../../stores/game'
 import { ROLES } from '../../game/roles'
+import type { NightStepId } from '../../game/nightFlow'
 import { useSpeech } from '../../composables/useSpeech'
 import { useHowl } from '../../composables/useHowl'
 import BottomBar from '../../components/BottomBar.vue'
@@ -16,9 +17,11 @@ const step = computed(() => game.currentStep)
 const alive = computed(() => game.alivePlayers)
 
 onMounted(() => {
-  if (step.value === 'open') void howl.play(game.options.howlOn, game.options.howlLoop)
+  if (step.value === 'open') void howl.play(game.options.howlOn, game.options.nightSound)
   say(game.currentScript, game.options.voiceOn)
 })
+// NightPhase unmounts at dawn, so this is where the night sound ends
+onUnmounted(() => howl.stop())
 watch(
   () => game.currentScript,
   (line) => say(line, game.options.voiceOn),
@@ -76,29 +79,34 @@ const hollow = computed(() => {
   return key in HOLLOW_MAP ? game.stepIsHollow(key) : false
 })
 
-// app 自己當法官：神職已出局時鎖 5 秒再解鎖，撐到 12 秒沒人按就自動過，
-// 停頓長度才不會短到讓玩家推出該角色已死
-const HOLLOW_UNLOCK = 5
-const HOLLOW_AUTO = 12
-const hollowElapsed = ref(0)
-let hollowHandle: ReturnType<typeof setInterval> | null = null
+// 神職步驟一律鎖最短秒數才能按下一步，動作快慢才不會洩漏當晚有沒有用技能。
+// 狼人一定在場，步驟長短不洩漏身分，所以不鎖。
+// 已出局時沒人按也要自己過：在解鎖後 1–8 秒隨機結束，模擬真人按下的時間差，
+// 固定秒數的話每晚都一樣長，會被推出該角色已死。
+const GOD_STEPS: NightStepId[] = ['guard', 'wolfBeauty', 'witch', 'seer', 'gravekeeper']
+const isGodStep = computed(() => GOD_STEPS.includes(step.value))
+const minSeconds = computed(() => game.options.godMinSeconds)
+const elapsed = ref(0)
+const hollowAutoAt = ref(0)
+let tickHandle: ReturnType<typeof setInterval> | null = null
 
 watch(
-  [hollow, step],
+  step,
   () => {
-    if (hollowHandle) clearInterval(hollowHandle)
-    hollowHandle = null
-    hollowElapsed.value = 0
-    if (!hollow.value) return
-    hollowHandle = setInterval(() => {
-      hollowElapsed.value += 1
-      if (hollowElapsed.value >= HOLLOW_AUTO) game.advanceNight()
+    if (tickHandle) clearInterval(tickHandle)
+    tickHandle = null
+    elapsed.value = 0
+    if (!isGodStep.value) return
+    hollowAutoAt.value = minSeconds.value + 1 + Math.floor(Math.random() * 8)
+    tickHandle = setInterval(() => {
+      elapsed.value += 1
+      if (hollow.value && elapsed.value >= hollowAutoAt.value) game.advanceNight()
     }, 1000)
   },
   { immediate: true },
 )
 onScopeDispose(() => {
-  if (hollowHandle) clearInterval(hollowHandle)
+  if (tickHandle) clearInterval(tickHandle)
 })
 
 const CLOSE_LABEL: Record<string, string> = {
@@ -113,14 +121,16 @@ const CLOSE_LABEL: Record<string, string> = {
 }
 
 const nextLabel = computed(() => CLOSE_LABEL[step.value] ?? '下一步')
+const locked = computed(() => isGodStep.value && elapsed.value < minSeconds.value)
 const nextDisabled = computed(() => {
-  if (hollow.value) return hollowElapsed.value < HOLLOW_UNLOCK
+  if (locked.value) return true
+  if (hollow.value) return false
   if (step.value === 'seer') return game.nightActions.seerTarget === null
   if (step.value === 'cupid') return game.lovers === null
   return false
 })
 const blockedHint = computed(() => {
-  if (hollow.value) return `請稍候 ${HOLLOW_UNLOCK - hollowElapsed.value} 秒`
+  if (locked.value) return `請稍候 ${minSeconds.value - elapsed.value} 秒`
   if (step.value === 'seer') return '請先選擇查驗對象'
   if (step.value === 'cupid') return '請選擇兩位玩家'
   return ''
@@ -135,8 +145,8 @@ const blockedHint = computed(() => {
   />
 
   <section v-if="hollow" class="card">
-    <p class="muted no-m">{{ hollowName }}已經出局，這一步只是照常呼叫。</p>
-    <p class="tiny spaced">{{ HOLLOW_AUTO - hollowElapsed }} 秒後自動進入下一步。</p>
+    <p class="muted no-m">{{ hollowName }}已經出局，無法使用技能。這一步只是照常呼叫。</p>
+    <p class="tiny spaced">{{ hollowAutoAt - elapsed }} 秒後自動進入下一步。</p>
   </section>
 
   <section v-else-if="step === 'open'" class="card">

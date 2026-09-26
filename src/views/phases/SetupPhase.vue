@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useGameStore } from '../../stores/game'
 import { ROLES, ROLE_ORDER } from '../../game/roles'
 import { MAX_PLAYERS, MIN_PLAYERS, TIER_LABEL } from '../../game/presets'
-import type { RoleKey, SpeechMode } from '../../game/types'
+import type { NightSound, RoleKey, SpeechMode } from '../../game/types'
 import BottomBar from '../../components/BottomBar.vue'
 import OptionToggle from '../../components/OptionToggle.vue'
 import { useSpeech, zhVoices } from '../../composables/useSpeech'
@@ -19,10 +19,27 @@ function previewVoice() {
 
 const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i)
 
+// 依套用板子當下的人數排序，而不是即時人數：按 +/− 時列會跳位，手指會按到別的角色
+const orderBasis = ref({ ...game.counts })
+watch(
+  () => game.boardId,
+  (id) => {
+    if (id !== 'custom') orderBasis.value = { ...game.counts }
+  },
+)
+
 const visibleRoles = computed<RoleKey[]>(() =>
-  showAllRoles.value
-    ? ROLE_ORDER
-    : ROLE_ORDER.filter((r) => (game.counts[r] ?? 0) > 0 || ROLES[r].tier === 'core'),
+  (showAllRoles.value
+    ? [...ROLE_ORDER]
+    : ROLE_ORDER.filter((r) => (game.counts[r] ?? 0) > 0 || ROLES[r].tier === 'core')
+  ).sort((a, b) => (orderBasis.value[b] ?? 0) - (orderBasis.value[a] ?? 0)),
+)
+
+const wolfCount = computed(() =>
+  ROLE_ORDER.reduce((n, r) => (ROLES[r].team === 'wolf' ? n + (game.counts[r] ?? 0) : n), 0),
+)
+const godCount = computed(() =>
+  ROLE_ORDER.reduce((n, r) => (ROLES[r].god ? n + (game.counts[r] ?? 0) : n), 0),
 )
 
 const activeBoard = computed(() => game.boardsForCount.find((b) => b.id === game.boardId))
@@ -31,6 +48,12 @@ const speechModes: { value: SpeechMode; label: string }[] = [
   { value: 'none', label: '不計時' },
   { value: 'countdown', label: '倒數' },
   { value: 'stopwatch', label: '碼表' },
+]
+
+const nightSounds: { value: NightSound; label: string }[] = [
+  { value: 'howl', label: '狼嚎' },
+  { value: 'piano', label: '鋼琴' },
+  { value: 'snowfall', label: '雪落' },
 ]
 
 const teamTag = (role: RoleKey) => {
@@ -86,7 +109,13 @@ const teamTag = (role: RoleKey) => {
     </section>
 
     <section class="card">
-      <p class="eyebrow">三・角色配置</p>
+      <p class="eyebrow side-head">
+        三・角色配置
+        <span class="side-count">
+          <b class="blood">狼 {{ wolfCount }}</b> ／ 神 {{ godCount }}＋民
+          {{ game.total - wolfCount - godCount }}
+        </span>
+      </p>
       <div v-for="role in visibleRoles" :key="role" class="roleline">
         <span class="nm">{{ ROLES[role].name }}</span>
         <span
@@ -179,6 +208,28 @@ const teamTag = (role: RoleKey) => {
         @update:model-value="game.setOption('callDeadRoles', $event)"
       />
 
+      <div class="roleline">
+        <div class="txt">
+          <b>神職最短秒數</b>
+          <p class="tiny">
+            神職步驟開始後，要等這麼久才能按下一步，避免大家從動作快慢推斷有沒有用技能。
+          </p>
+        </div>
+        <span class="stepper">
+          <button
+            @click="game.setOption('godMinSeconds', Math.max(10, game.options.godMinSeconds - 1))"
+          >
+            −
+          </button>
+          <span class="val">{{ game.options.godMinSeconds }}</span>
+          <button
+            @click="game.setOption('godMinSeconds', Math.min(30, game.options.godMinSeconds + 1))"
+          >
+            +
+          </button>
+        </span>
+      </div>
+
       <div class="roleline speech">
         <div class="txt">
           <b>發言計時</b>
@@ -232,12 +283,22 @@ const teamTag = (role: RoleKey) => {
       </div>
       <button class="btn ghost more" @click="previewVoice">試聽</button>
 
-      <OptionToggle
-        title="狼嚎循環播放"
-        desc="天黑後持續循環，直到按上方的「狼嚎」關閉為止。循環時音量會自動降低，避免蓋掉法官語音。關閉此項則只在天黑響一次。"
-        :model-value="game.options.howlLoop"
-        @update:model-value="game.setOption('howlLoop', $event)"
-      />
+      <div class="roleline">
+        <div class="txt">
+          <b>夜晚配樂</b>
+          <p class="tiny">天黑後循環播放，天亮時自動停止，也可以按上方的「配樂」關閉。</p>
+        </div>
+        <div class="segmented">
+          <button
+            v-for="s in nightSounds"
+            :key="s.value"
+            :class="{ sel: game.options.nightSound === s.value }"
+            @click="game.setOption('nightSound', s.value)"
+          >
+            {{ s.label }}
+          </button>
+        </div>
+      </div>
     </section>
 
     <div class="btn-row">
@@ -416,6 +477,19 @@ const teamTag = (role: RoleKey) => {
   margin-top: 12px;
   padding: 10px;
   font-size: 13.5px;
+}
+
+.side-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.side-count {
+  letter-spacing: 0.04em;
+}
+
+.blood {
+  color: var(--blood);
 }
 
 .totals {

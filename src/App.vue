@@ -2,7 +2,7 @@
 import { onMounted, watch } from 'vue'
 import { useGameStore } from './stores/game'
 import { refreshVoices, setPreferredVoice, unlockSpeech } from './composables/useSpeech'
-import { unlockHowl } from './composables/useHowl'
+import { preloadNightSounds, unlockHowl } from './composables/useHowl'
 
 const game = useGameStore()
 
@@ -15,6 +15,7 @@ watch(
 onMounted(() => {
   refreshVoices()
   game.restore()
+  void preloadNightSounds()
   window.addEventListener(
     'pointerdown',
     () => {

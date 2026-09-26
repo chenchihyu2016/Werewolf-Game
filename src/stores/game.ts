@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { GameOptions, Player, RoleKey, Winner } from '../game/types'
 import { DEFAULT_OPTIONS } from '../game/types'
 import { BOARDS, countsTotal } from '../game/presets'
@@ -19,7 +19,7 @@ import { dawnScript, nightScript } from '../game/lines'
 const SESSION_KEY = 'werewolf-judge:session'
 
 export type Phase = 'setup' | 'deal' | 'night' | 'day' | 'result'
-export type DayStep = 'reveal' | 'idiot' | 'hunter' | 'speech' | 'vote'
+export type DayStep = 'reveal' | 'idiot' | 'dusk' | 'hunter' | 'speech' | 'vote'
 
 const defaultNames = (n: number) => Array.from({ length: n }, (_, i) => `玩家${i + 1}`)
 
@@ -65,6 +65,7 @@ export const useGameStore = defineStore('game', () => {
   const voteTarget = ref<number | null>(null)
   const voteChosen = ref(false)
   const lastVotedOut = ref<number | null>(null)
+  const duskLine = ref('')
 
   const winner = ref<Winner>(null)
   const mvpPick = ref<number | null>(null)
@@ -104,6 +105,7 @@ export const useGameStore = defineStore('game', () => {
       voteTarget: voteTarget.value,
       voteChosen: voteChosen.value,
       lastVotedOut: lastVotedOut.value,
+      duskLine: duskLine.value,
       winner: winner.value,
       mvpPick: mvpPick.value,
       mvpTag: mvpTag.value,
@@ -142,6 +144,7 @@ export const useGameStore = defineStore('game', () => {
     voteTarget.value = s.voteTarget
     voteChosen.value = s.voteChosen
     lastVotedOut.value = s.lastVotedOut ?? null
+    duskLine.value = s.duskLine ?? ''
     winner.value = s.winner
     mvpPick.value = s.mvpPick
     mvpTag.value = s.mvpTag
@@ -163,6 +166,10 @@ export const useGameStore = defineStore('game', () => {
       return false
     }
   }
+
+  // Settings change outside any game action (setup screen, names typed via v-model, the volume
+  // sliders mid-game), so without this a reload restored whatever the last action had saved
+  watch([options, names, counts, playerCount, boardId], persist, { deep: true })
 
   function snapshot() {
     history.value = [...history.value.slice(-59), serialize()]
@@ -331,7 +338,12 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
-  const dawnLine = computed(() => dawnScript(dayDeaths.value.map((d) => nameOf(d.id))))
+  const dawnLine = computed(() =>
+    dawnScript(
+      dayDeaths.value.map((d) => nameOf(d.id)),
+      bearGrowl.value,
+    ),
+  )
 
   function settleOrContinue(afterVote: boolean): boolean {
     const w = checkWin(players.value, options.value, lovers.value)
@@ -358,10 +370,12 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
-  function hunterShoot(targetId: number | null) {
+  // Day actions return everyone who died, chain deaths included, so the judge can announce them
+  function hunterShoot(targetId: number | null): number[] {
     snapshot()
     const fromVote = hunterFromVote.value
     pendingHunters.value = pendingHunters.value.slice(1)
+    let died: number[] = []
     if (targetId !== null) {
       const outcome = applyDeaths(players.value, [{ id: targetId, cause: 'hunter' }], {
         opts: options.value,
@@ -372,14 +386,21 @@ export const useGameStore = defineStore('game', () => {
       })
       dayDeaths.value = [...dayDeaths.value, ...outcome.died]
       pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
+      died = outcome.died.map((d) => d.id)
     }
-    if (settleOrContinue(fromVote)) return
+    if (settleOrContinue(fromVote)) return died
     if (fromVote) {
-      beginNight()
-      return
+      // a shot gets announced, so it needs the dusk pause; not shooting announces nothing
+      if (targetId === null) beginNight()
+      else {
+        dayStep.value = 'dusk'
+        persist()
+      }
+      return died
     }
     dayStep.value = options.value.speechMode === 'none' ? 'vote' : 'speech'
     persist()
+    return died
   }
 
   function nextSpeaker(): boolean {
@@ -406,8 +427,9 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
-  function castVote() {
+  function castVote(): number[] {
     snapshot()
+    let died: number[] = []
     if (voteTarget.value !== null) {
       const outcome = applyDeaths(players.value, [{ id: voteTarget.value, cause: 'vote' }], {
         opts: options.value,
@@ -419,17 +441,21 @@ export const useGameStore = defineStore('game', () => {
       idiotRevealedToday.value = outcome.idiotRevealed
       pendingHunters.value = outcome.pending.map((a) => a.playerId)
       lastVotedOut.value = outcome.died.length > 0 ? voteTarget.value : null
+      died = outcome.died.map((d) => d.id)
       if (outcome.idiotRevealed.length > 0) {
         dayStep.value = 'idiot'
         persist()
-        return
+        return died
       }
     } else {
       lastVotedOut.value = null
       idiotRevealedToday.value = []
     }
-    if (settleOrContinue(true)) return
-    beginNight()
+    if (!settleOrContinue(true)) {
+      dayStep.value = 'dusk'
+      persist()
+    }
+    return died
   }
 
   function afterIdiotReveal() {
@@ -437,10 +463,10 @@ export const useGameStore = defineStore('game', () => {
     beginNight()
   }
 
-  function detonate(selfId: number, takeId: number | null) {
-    snapshot()
+  function detonate(selfId: number, takeId: number | null): number[] {
     const self = byId(selfId)
-    if (!self || ROLES[self.role].team !== 'wolf') return
+    if (!self || ROLES[self.role].team !== 'wolf') return []
+    snapshot()
     const seeds = [{ id: selfId, cause: 'whiteWolfKing' as const }]
     if (self.role === 'whiteWolfKing' && takeId !== null) {
       seeds.push({ id: takeId, cause: 'whiteWolfKing' as const })
@@ -448,14 +474,17 @@ export const useGameStore = defineStore('game', () => {
     const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 天`))
     dayDeaths.value = [...dayDeaths.value, ...outcome.died]
     pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
-    if (settleOrContinue(true)) return
-    beginNight()
+    if (!settleOrContinue(true)) {
+      dayStep.value = 'dusk'
+      persist()
+    }
+    return outcome.died.map((d) => d.id)
   }
 
-  function knightDuel(targetId: number) {
+  function knightDuel(targetId: number): number[] {
     const knight = players.value.find((p) => p.role === 'knight' && p.alive)
     const target = byId(targetId)
-    if (!knight || !target || knightDueled.value) return
+    if (!knight || !target || knightDueled.value) return []
     snapshot()
     const loser = ROLES[target.role].team === 'wolf' ? target.id : knight.id
     const outcome = applyDeaths(
@@ -465,7 +494,22 @@ export const useGameStore = defineStore('game', () => {
     )
     dayDeaths.value = [...dayDeaths.value, ...outcome.died]
     pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
-    if (settleOrContinue(true)) return
+    if (!settleOrContinue(true)) {
+      dayStep.value = 'dusk'
+      persist()
+    }
+    return outcome.died.map((d) => d.id)
+  }
+
+  // Day-ending announcements stop on 'dusk' instead of going straight to night: on iPhone a line
+  // was never heard when night (and its music) started at the same moment it was spoken.
+  function setDuskLine(line: string) {
+    duskLine.value = line
+    persist()
+  }
+
+  function endDusk() {
+    snapshot()
     beginNight()
   }
 
@@ -549,6 +593,7 @@ export const useGameStore = defineStore('game', () => {
     voteChosen,
     lastVotedOut,
     knightDueled,
+    duskLine,
     dawnLine,
     winner,
     mvpPick,
@@ -568,6 +613,8 @@ export const useGameStore = defineStore('game', () => {
     afterIdiotReveal,
     detonate,
     knightDuel,
+    setDuskLine,
+    endDusk,
     setMvp,
     setMvpTag,
     backToSetup,

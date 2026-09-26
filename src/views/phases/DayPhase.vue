@@ -6,6 +6,7 @@ import { useSpeech } from '../../composables/useSpeech'
 import { useTimer } from '../../composables/useTimer'
 import BottomBar from '../../components/BottomBar.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
+import ScriptCard from '../../components/ScriptCard.vue'
 
 const game = useGameStore()
 const { say, sayNow } = useSpeech()
@@ -22,15 +23,19 @@ watch(
   () => game.dayStep,
   (s) => {
     timer.reset()
-    if (s === 'hunter') say('你要選擇開槍嗎？', game.options.voiceVolume > 0)
     if (s === 'idiot') {
       const who = game.idiotRevealedToday.map(game.nameOf).join('、')
-      say(
-        `${who} 翻牌為白痴，存活但失去投票權。今天不再投票，天黑請閉眼。`,
-        game.options.voiceVolume > 0,
-      )
+      say(`${who} 翻牌為白痴，存活但失去投票權。今天不再投票。`, game.options.voiceVolume > 0)
     }
     if (s === 'vote') say('現在開始投票。', game.options.voiceVolume > 0)
+  },
+)
+// keyed on the hunter, not dayStep: a second pending hunter keeps dayStep at 'hunter',
+// so a dayStep watch never announced them
+watch(
+  () => (game.dayStep === 'hunter' ? game.pendingHunter : null),
+  (id) => {
+    if (id !== null) say(`${game.nameOf(id)}，你要選擇開槍嗎？`, game.options.voiceVolume > 0)
   },
 )
 watch(
@@ -45,15 +50,29 @@ function startSpeech() {
   sayNow(`${speaker.value.name} 請發言。`, game.options.voiceVolume > 0)
 }
 
+// Chain deaths (lovers, the charmed) are named without a cause: saying 殉情 would expose the link
+function alsoOut(died: number[], announced: (number | null)[]) {
+  const extra = died.filter((id) => !announced.includes(id))
+  return extra.length ? `${extra.map(game.nameOf).join('、')} 也出局了。` : ''
+}
+
+// The line is stored even when the action did not end on dusk, so the dusk screen can show and
+// replay whatever was announced last
+function announce(line: string, interrupt = false) {
+  game.setDuskLine(line)
+  ;(interrupt ? sayNow : say)(line, game.options.voiceVolume > 0)
+}
+
 function shoot(id: number | null) {
-  if (id !== null) say(`${game.nameOf(id)} 出局了。`, game.options.voiceVolume > 0)
-  game.hunterShoot(id)
+  const died = game.hunterShoot(id)
+  if (id !== null) announce(`${game.nameOf(id)} 出局了。${alsoOut(died, [id])}`)
 }
 
 function confirmVote() {
-  if (game.voteTarget === null) say('平票，本輪沒有人出局。', game.options.voiceVolume > 0)
-  else say(`${game.nameOf(game.voteTarget)} 被投票出局。`, game.options.voiceVolume > 0)
-  game.castVote()
+  const target = game.voteTarget
+  const died = game.castVote()
+  if (target === null) announce('平票，本輪沒有人出局。')
+  else announce(`${game.nameOf(target)} 被投票出局。${alsoOut(died, [target])}`)
 }
 
 const eventSheet = ref<'none' | 'menu' | 'detonate' | 'detonateTake' | 'knight' | 'knightTarget'>(
@@ -73,21 +92,25 @@ function chooseDetonator(id: number) {
   if (p.role === 'whiteWolfKing') {
     eventSheet.value = 'detonateTake'
   } else {
-    sayNow(`${p.name} 自爆，天黑請閉眼。`, game.options.voiceVolume > 0)
     eventSheet.value = 'none'
-    game.detonate(id, null)
+    const died = game.detonate(id, null)
+    announce(`${p.name} 自爆。${alsoOut(died, [id])}`, true)
   }
 }
 
 function confirmDetonateTake(takeId: number | null) {
   if (detonator.value === null) return
-  const who = game.nameOf(detonator.value)
-  sayNow(
-    takeId === null ? `${who} 自爆，天黑請閉眼。` : `${who} 自爆，帶走了 ${game.nameOf(takeId)}。`,
-    game.options.voiceVolume > 0,
-  )
+  const self = detonator.value
+  const who = game.nameOf(self)
   eventSheet.value = 'none'
-  game.detonate(detonator.value, takeId)
+  const died = game.detonate(self, takeId)
+  const also = alsoOut(died, [self, takeId])
+  announce(
+    takeId === null
+      ? `${who} 自爆。${also}`
+      : `${who} 自爆，帶走了 ${game.nameOf(takeId)}。${also}`,
+    true,
+  )
   detonator.value = null
 }
 
@@ -112,14 +135,15 @@ function confirmDuel(targetId: number) {
   const target = game.byId(targetId)
   if (!knight || !target || game.knightDueled) return
   const targetIsWolf = ROLES[target.role].team === 'wolf'
-  sayNow(
-    targetIsWolf
-      ? `騎士決鬥成功，${target.name} 是狼人，出局。天黑請閉眼。`
-      : `騎士決鬥失敗，${target.name} 是好人，騎士 ${knight.name} 出局。天黑請閉眼。`,
-    game.options.voiceVolume > 0,
-  )
   eventSheet.value = 'none'
-  game.knightDuel(targetId)
+  const died = game.knightDuel(targetId)
+  const also = alsoOut(died, [targetIsWolf ? target.id : knight.id])
+  announce(
+    targetIsWolf
+      ? `騎士決鬥成功，${target.name} 是狼人，出局。騎士 ${knight.name} 留在場上。${also}`
+      : `騎士決鬥失敗，${target.name} 是好人。騎士 ${knight.name} 出局。${also}`,
+    true,
+  )
 }
 
 function closeSheet() {
@@ -166,6 +190,19 @@ function closeSheet() {
     <BottomBar>
       <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">上一步</button>
       <button class="btn primary" @click="game.afterIdiotReveal()">天黑請閉眼</button>
+    </BottomBar>
+  </template>
+
+  <template v-else-if="game.dayStep === 'dusk'">
+    <ScriptCard
+      :line="game.duskLine"
+      hint="讓所有人聽清楚後，再進入黑夜。"
+      @replay="sayNow(game.duskLine, game.options.voiceVolume > 0)"
+    />
+
+    <BottomBar>
+      <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">上一步</button>
+      <button class="btn primary" @click="game.endDusk()">天黑請閉眼</button>
     </BottomBar>
   </template>
 
@@ -235,7 +272,7 @@ function closeSheet() {
     <BottomBar>
       <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">上一步</button>
       <button class="btn primary" :disabled="!game.voteChosen" @click="confirmVote()">
-        確認並進入夜晚
+        確認投票結果
       </button>
     </BottomBar>
   </template>
@@ -245,11 +282,15 @@ function closeSheet() {
       <template v-if="eventSheet === 'menu'">
         <h2>白天特殊事件</h2>
         <p class="tiny">
-          只有當玩家自己喊出來時才用得到。這個入口不論場上還有沒有相關角色都看得到，
+          只有當玩家自己喊出來時才用得到。板子裡有的角色，出局後按鈕仍然保留，
           避免光憑按鈕就推斷出誰還活著。
         </p>
         <button class="btn spaced" @click="eventSheet = 'detonate'">有狼人自爆</button>
-        <button class="btn spaced" @click="eventSheet = 'knight'">騎士翻牌決鬥</button>
+        <!-- the board is public, so hiding this when no knight was dealt leaks nothing;
+             a dead knight keeps it, or its disappearing would announce the death -->
+        <button v-if="game.roleExists('knight')" class="btn spaced" @click="eventSheet = 'knight'">
+          騎士翻牌決鬥
+        </button>
         <button class="btn ghost spaced" @click="closeSheet()">取消</button>
       </template>
 

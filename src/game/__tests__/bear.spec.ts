@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { dawnScript } from '../lines'
 import { bearGrowls } from '../bear'
 import { kill, mk, opts } from './helpers'
 
@@ -32,5 +33,15 @@ describe('bearGrowls', () => {
     const ps = mk(['villager', 'bear', 'hiddenWolf', 'villager'])
     expect(bearGrowls(ps, 2, opts())).toBe(false)
     expect(bearGrowls(ps, 2, opts({ hiddenWolfTriggersBear: true }))).toBe(true)
+  })
+})
+
+describe('dawnScript', () => {
+  it('有熊人時，天亮台詞要念出有沒有咆哮', () => {
+    expect(dawnScript([], true)).toBe(
+      '天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。熊人咆哮了。',
+    )
+    expect(dawnScript(['P1'], false)).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。熊人沒有咆哮。')
+    expect(dawnScript(['P1'])).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。')
   })
 })

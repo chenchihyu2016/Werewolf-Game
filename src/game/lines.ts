@@ -27,7 +27,11 @@ export function nightScript(steps: NightStepId[], index: number): string {
   return `${prev ? prev + ' ' : ''}${STEP_OPEN[steps[index]] ?? ''}`
 }
 
-export function dawnScript(deadNames: string[]): string {
-  if (deadNames.length === 0) return '天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。'
-  return `天亮了，所有人請睜眼。昨晚死亡的是：${deadNames.join('、')}。`
+export function dawnScript(deadNames: string[], bearGrowl: boolean | null = null): string {
+  const deaths =
+    deadNames.length === 0
+      ? '天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。'
+      : `天亮了，所有人請睜眼。昨晚死亡的是：${deadNames.join('、')}。`
+  if (bearGrowl === null) return deaths
+  return `${deaths}${bearGrowl ? '熊人咆哮了。' : '熊人沒有咆哮。'}`
 }

@@ -286,7 +286,7 @@ const teamTag = (role: RoleKey) => {
       <div class="roleline">
         <div class="txt">
           <b>夜晚配樂</b>
-          <p class="tiny">天黑後循環播放，天亮時自動停止，也可以按上方的「配樂」關閉。</p>
+          <p class="tiny">天黑時淡入並循環播放，天亮後淡出。音量在上方的「配樂」調整。</p>
         </div>
         <div class="segmented">
           <button

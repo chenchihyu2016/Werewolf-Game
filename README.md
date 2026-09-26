@@ -52,14 +52,14 @@ src/
 
 ## 夜晚配樂
 
-開始頁面可以選擇三種夜晚配樂，天黑後循環播放，天亮後約 4 秒淡出。音檔放在 `public/audio/`，
+開始頁面可以選擇三種夜晚配樂，天黑時約 4 秒淡入並循環播放，天亮後約 4 秒淡出。音檔放在 `public/audio/`，
 檔名對應寫在 `src/composables/useHowl.ts` 的 `NIGHT_SOUND_FILES`：
 
-| 選項 | 檔案 |
-|---|---|
-| 狼嚎 | `howl.mp3` |
+| 選項 | 檔案                                                   |
+| ---- | ------------------------------------------------------ |
+| 狼嚎 | `howl.mp3`                                             |
 | 鋼琴 | `The quiet beauty of everyday life Piano Playlist.mp3` |
-| 雪落 | `øneheart x reidenshi - snowfall.mp3` |
+| 雪落 | `øneheart x reidenshi - snowfall.mp3`                  |
 
 - 換音檔時，檔名要跟 `NIGHT_SOUND_FILES` 一致，程式不會去找其他名字
 - 打開 app 時會在背景把三個音檔下載進瀏覽器的 Cache Storage，之後重新整理也不會再下載。
@@ -90,4 +90,5 @@ src/
 
 規則引擎已支援但尚未接上介面的角色：熊人、白痴、白狼王、隱狼、
 騎士、守墓人、狼美人、丘比特情侶。
+
 # Werewolf-Game

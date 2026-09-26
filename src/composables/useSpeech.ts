@@ -4,6 +4,8 @@ const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
 
 const queue: string[] = []
 let speaking = false
+let current: SpeechSynthesisUtterance | null = null
+let cancelledAt = 0
 let watchdog: ReturnType<typeof setTimeout> | null = null
 
 const lastLine = ref('')
@@ -11,6 +13,11 @@ const lastLine = ref('')
 export const zhVoices = ref<SpeechSynthesisVoice[]>([])
 
 let preferredVoiceName: string | null = null
+let voiceVolume = 100
+
+export function setVoiceVolume(v: number): void {
+  voiceVolume = v
+}
 
 export function setPreferredVoice(name: string | null): void {
   preferredVoiceName = name
@@ -64,6 +71,12 @@ function finish() {
 
 function pump() {
   if (!supported || speaking) return
+  // WebKit sometimes drops a speak() issued right after cancel(), so the line silently vanishes
+  const wait = cancelledAt + 150 - Date.now()
+  if (wait > 0) {
+    setTimeout(pump, wait)
+    return
+  }
   const text = queue.shift()
   if (text === undefined) return
   speaking = true
@@ -73,10 +86,15 @@ function pump() {
     u.lang = 'zh-TW'
     u.rate = 0.92
     u.pitch = 0.95
+    u.volume = voiceVolume / 100
     const v = pickVoice()
     if (v) u.voice = v
-    u.onend = finish
-    u.onerror = finish
+    // a cancelled utterance still fires onend/onerror later; letting it call finish() would
+    // clear the state of whichever line is speaking now
+    u.onend = u.onerror = () => {
+      if (current === u) finish()
+    }
+    current = u
 
     watchdog = setTimeout(() => finish(), 2000 + text.length * 320)
     window.speechSynthesis.speak(u)
@@ -125,6 +143,8 @@ export function useSpeech() {
     if (watchdog) clearTimeout(watchdog)
     watchdog = null
     speaking = false
+    current = null
+    cancelledAt = Date.now()
     try {
       window.speechSynthesis.cancel()
     } catch {}

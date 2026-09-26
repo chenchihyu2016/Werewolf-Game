@@ -17,14 +17,14 @@ const step = computed(() => game.currentStep)
 const alive = computed(() => game.alivePlayers)
 
 onMounted(() => {
-  if (step.value === 'open') void howl.play(game.options.howlOn, game.options.nightSound)
-  say(game.currentScript, game.options.voiceOn)
+  if (step.value === 'open') void howl.play(game.options.musicVolume > 0, game.options.nightSound)
+  say(game.currentScript, game.options.voiceVolume > 0)
 })
-// NightPhase unmounts at dawn, so this is where the night sound ends
-onUnmounted(() => howl.stop())
+// NightPhase unmounts at dawn, so this is where the night sound fades out
+onUnmounted(() => howl.fadeOut(4000))
 watch(
   () => game.currentScript,
-  (line) => say(line, game.options.voiceOn),
+  (line) => say(line, game.options.voiceVolume > 0),
 )
 
 const cupidPicks = ref<number[]>([])
@@ -141,7 +141,7 @@ const blockedHint = computed(() => {
   <ScriptCard
     :line="game.currentScript"
     hint="讓所有人聽清楚後，再進行下一步。"
-    @replay="replay(game.options.voiceOn)"
+    @replay="replay(game.options.voiceVolume > 0)"
   />
 
   <section v-if="hollow" class="card">

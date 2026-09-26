@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
 import { useGameStore } from './stores/game'
-import { refreshVoices, setPreferredVoice, unlockSpeech } from './composables/useSpeech'
-import { preloadNightSounds, unlockHowl } from './composables/useHowl'
+import {
+  refreshVoices,
+  setPreferredVoice,
+  setVoiceVolume,
+  unlockSpeech,
+} from './composables/useSpeech'
+import { preloadNightSounds, setMusicVolume, unlockHowl } from './composables/useHowl'
 
 const game = useGameStore()
 
 watch(
   () => game.options.voiceName,
   (name) => setPreferredVoice(name),
+  { immediate: true },
+)
+watch(
+  () => game.options.voiceVolume,
+  (v) => setVoiceVolume(v),
+  { immediate: true },
+)
+watch(
+  () => game.options.musicVolume,
+  (v) => setMusicVolume(v),
   { immediate: true },
 )
 

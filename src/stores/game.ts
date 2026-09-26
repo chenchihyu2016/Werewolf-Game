@@ -190,6 +190,8 @@ export const useGameStore = defineStore('game', () => {
   const roleExists = (role: RoleKey) => players.value.some((p) => p.role === role)
   const roleAlive = (role: RoleKey) => players.value.some((p) => p.role === role && p.alive)
   const stepIsHollow = (role: RoleKey) => roleExists(role) && !roleAlive(role)
+  // a duel always kills exactly one side with cause 'knight', so this doubles as the once-per-game flag
+  const knightDueled = computed(() => players.value.some((p) => p.cause === 'knight'))
 
   function setPlayerCount(n: number) {
     const old = [...names.value]
@@ -244,6 +246,7 @@ export const useGameStore = defineStore('game', () => {
     lastGuard.value = null
     lovers.value = null
     charmed.value = null
+    lastVotedOut.value = null
     night.value = 0
     dealIndex.value = 0
     winner.value = null
@@ -304,7 +307,10 @@ export const useGameStore = defineStore('game', () => {
 
   function resolveDawn() {
     if (nightActions.value.charmTarget !== null) charmed.value = nightActions.value.charmTarget
-    if (nightActions.value.guardTarget !== null) lastGuard.value = nightActions.value.guardTarget
+    // an empty guard night frees last night's target again, so this must also record null
+    lastGuard.value = nightActions.value.guardTarget
+    // the gravekeeper only learns about today's vote; a day without one must not replay an older vote
+    lastVotedOut.value = null
 
     const seeds = resolveNightSeeds(nightActions.value, options.value)
     const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 夜`))
@@ -447,10 +453,10 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function knightDuel(targetId: number) {
-    snapshot()
     const knight = players.value.find((p) => p.role === 'knight' && p.alive)
     const target = byId(targetId)
-    if (!knight || !target) return
+    if (!knight || !target || knightDueled.value) return
+    snapshot()
     const loser = ROLES[target.role].team === 'wolf' ? target.id : knight.id
     const outcome = applyDeaths(
       players.value,
@@ -542,6 +548,7 @@ export const useGameStore = defineStore('game', () => {
     voteTarget,
     voteChosen,
     lastVotedOut,
+    knightDueled,
     dawnLine,
     winner,
     mvpPick,

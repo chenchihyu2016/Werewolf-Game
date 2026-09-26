@@ -46,9 +46,9 @@ export interface GameOptions {
   hiddenWolfTriggersBear: boolean
   speechMode: SpeechMode
   speechSeconds: number
-  voiceOn: boolean
+  voiceVolume: number
   voiceName: string | null
-  howlOn: boolean
+  musicVolume: number
   nightSound: NightSound
   godMinSeconds: number
 }
@@ -63,9 +63,9 @@ export const DEFAULT_OPTIONS: GameOptions = {
   hiddenWolfTriggersBear: false,
   speechMode: 'none',
   speechSeconds: 120,
-  voiceOn: true,
+  voiceVolume: 100,
   voiceName: null,
-  howlOn: true,
+  musicVolume: 50,
   nightSound: 'howl',
   godMinSeconds: 15,
 }

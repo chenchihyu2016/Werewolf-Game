@@ -16,18 +16,21 @@ const speaker = computed(() => game.alivePlayers[game.speechIndex] ?? null)
 const noVoteRight = computed(() => game.alivePlayers.filter((p) => !p.canVote))
 
 onMounted(() => {
-  if (game.dayStep === 'reveal') say(game.dawnLine, game.options.voiceOn)
+  if (game.dayStep === 'reveal') say(game.dawnLine, game.options.voiceVolume > 0)
 })
 watch(
   () => game.dayStep,
   (s) => {
     timer.reset()
-    if (s === 'hunter') say('你要選擇開槍嗎？', game.options.voiceOn)
+    if (s === 'hunter') say('你要選擇開槍嗎？', game.options.voiceVolume > 0)
     if (s === 'idiot') {
       const who = game.idiotRevealedToday.map(game.nameOf).join('、')
-      say(`${who} 翻牌為白痴，存活但失去投票權。今天不再投票，天黑請閉眼。`, game.options.voiceOn)
+      say(
+        `${who} 翻牌為白痴，存活但失去投票權。今天不再投票，天黑請閉眼。`,
+        game.options.voiceVolume > 0,
+      )
     }
-    if (s === 'vote') say('現在開始投票。', game.options.voiceOn)
+    if (s === 'vote') say('現在開始投票。', game.options.voiceVolume > 0)
   },
 )
 watch(
@@ -39,36 +42,38 @@ function startSpeech() {
   if (!speaker.value) return
   if (game.options.speechMode === 'countdown') timer.start(game.options.speechSeconds, 'countdown')
   else timer.start(0, 'stopwatch')
-  sayNow(`${speaker.value.name} 請發言。`, game.options.voiceOn)
+  sayNow(`${speaker.value.name} 請發言。`, game.options.voiceVolume > 0)
 }
 
 function shoot(id: number | null) {
-  if (id !== null) say(`${game.nameOf(id)} 出局了。`, game.options.voiceOn)
+  if (id !== null) say(`${game.nameOf(id)} 出局了。`, game.options.voiceVolume > 0)
   game.hunterShoot(id)
 }
 
 function confirmVote() {
-  if (game.voteTarget === null) say('平票，本輪沒有人出局。', game.options.voiceOn)
-  else say(`${game.nameOf(game.voteTarget)} 被投票出局。`, game.options.voiceOn)
+  if (game.voteTarget === null) say('平票，本輪沒有人出局。', game.options.voiceVolume > 0)
+  else say(`${game.nameOf(game.voteTarget)} 被投票出局。`, game.options.voiceVolume > 0)
   game.castVote()
 }
 
-const eventSheet = ref<'none' | 'menu' | 'detonate' | 'detonateTake' | 'knight'>('none')
+const eventSheet = ref<'none' | 'menu' | 'detonate' | 'detonateTake' | 'knight' | 'knightTarget'>(
+  'none',
+)
 const detonator = ref<number | null>(null)
-const detonatorError = ref('')
+const sheetError = ref('')
 
 function chooseDetonator(id: number) {
   const p = game.byId(id)
   if (!p || ROLES[p.role].team !== 'wolf') {
-    detonatorError.value = `${game.nameOf(id)} 不是狼人，無法自爆。`
+    sheetError.value = `${game.nameOf(id)} 不是狼人，無法自爆。`
     return
   }
-  detonatorError.value = ''
+  sheetError.value = ''
   detonator.value = id
   if (p.role === 'whiteWolfKing') {
     eventSheet.value = 'detonateTake'
   } else {
-    sayNow(`${p.name} 自爆，天黑請閉眼。`, game.options.voiceOn)
+    sayNow(`${p.name} 自爆，天黑請閉眼。`, game.options.voiceVolume > 0)
     eventSheet.value = 'none'
     game.detonate(id, null)
   }
@@ -79,23 +84,39 @@ function confirmDetonateTake(takeId: number | null) {
   const who = game.nameOf(detonator.value)
   sayNow(
     takeId === null ? `${who} 自爆，天黑請閉眼。` : `${who} 自爆，帶走了 ${game.nameOf(takeId)}。`,
-    game.options.voiceOn,
+    game.options.voiceVolume > 0,
   )
   eventSheet.value = 'none'
   game.detonate(detonator.value, takeId)
   detonator.value = null
 }
 
+// Picking the flipper first gives the judge feedback; picking a target straight away silently
+// did nothing whenever no living knight existed, which read as "the buttons are broken".
+function chooseKnight(id: number) {
+  const p = game.byId(id)
+  if (!p || p.role !== 'knight') {
+    sheetError.value = `${game.nameOf(id)} 不是騎士，無法決鬥。`
+    return
+  }
+  if (game.knightDueled) {
+    sheetError.value = '騎士已經決鬥過了，每局只能決鬥一次。'
+    return
+  }
+  sheetError.value = ''
+  eventSheet.value = 'knightTarget'
+}
+
 function confirmDuel(targetId: number) {
   const knight = game.players.find((p) => p.role === 'knight' && p.alive)
   const target = game.byId(targetId)
-  if (!knight || !target) return
+  if (!knight || !target || game.knightDueled) return
   const targetIsWolf = ROLES[target.role].team === 'wolf'
   sayNow(
     targetIsWolf
       ? `騎士決鬥成功，${target.name} 是狼人，出局。天黑請閉眼。`
       : `騎士決鬥失敗，${target.name} 是好人，騎士 ${knight.name} 出局。天黑請閉眼。`,
-    game.options.voiceOn,
+    game.options.voiceVolume > 0,
   )
   eventSheet.value = 'none'
   game.knightDuel(targetId)
@@ -104,7 +125,7 @@ function confirmDuel(targetId: number) {
 function closeSheet() {
   eventSheet.value = 'none'
   detonator.value = null
-  detonatorError.value = ''
+  sheetError.value = ''
 }
 </script>
 
@@ -236,7 +257,7 @@ function closeSheet() {
         <h2>誰自爆了</h2>
         <p class="tiny">自爆後當天不投票，直接進入黑夜。</p>
         <PlayerGrid :players="game.alivePlayers" @pick="chooseDetonator" />
-        <p v-if="detonatorError" class="tiny blood spaced">{{ detonatorError }}</p>
+        <p v-if="sheetError" class="tiny blood spaced">{{ sheetError }}</p>
         <button class="btn ghost spaced" @click="closeSheet()">取消</button>
       </template>
 
@@ -248,6 +269,14 @@ function closeSheet() {
           @pick="confirmDetonateTake"
         />
         <button class="btn ghost spaced" @click="confirmDetonateTake(null)">不帶走任何人</button>
+      </template>
+
+      <template v-else-if="eventSheet === 'knight'">
+        <h2>誰翻牌成騎士</h2>
+        <p class="tiny">翻牌後選擇決鬥對象，每局只能決鬥一次。</p>
+        <PlayerGrid :players="game.alivePlayers" @pick="chooseKnight" />
+        <p v-if="sheetError" class="tiny blood spaced">{{ sheetError }}</p>
+        <button class="btn ghost spaced" @click="closeSheet()">取消</button>
       </template>
 
       <template v-else>

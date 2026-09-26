@@ -10,6 +10,7 @@ const { stopAll } = useSpeech()
 const emit = defineEmits<{ roster: [] }>()
 
 const confirmRestart = ref(false)
+const volumeOpen = ref(false)
 
 const label = computed(() => {
   switch (game.phase) {
@@ -28,10 +29,9 @@ const label = computed(() => {
 
 const inGame = computed(() => game.phase !== 'setup')
 
-function toggleHowl() {
-  const next = !game.options.howlOn
-  game.setOption('howlOn', next)
-  if (!next) howl.stop()
+function setMusic(v: number) {
+  game.setOption('musicVolume', v)
+  if (v === 0) howl.stop()
   else if (game.phase === 'night') void howl.play(true, game.options.nightSound)
 }
 
@@ -53,17 +53,46 @@ function doRestart() {
       {{ game.alivePlayers.length }}/{{ game.players.length }}
     </span>
     <span class="spacer" />
-    <button
-      class="icon"
-      :class="{ on: game.options.voiceOn }"
-      @click="game.setOption('voiceOn', !game.options.voiceOn)"
-    >
-      {{ game.options.voiceOn ? '語音' : '靜音' }}
+    <button class="icon" :class="{ on: game.options.voiceVolume > 0 }" @click="volumeOpen = true">
+      語音 <span class="num">{{ game.options.voiceVolume }}</span>
     </button>
-    <button class="icon" :class="{ on: game.options.howlOn }" @click="toggleHowl">配樂</button>
+    <button class="icon" :class="{ on: game.options.musicVolume > 0 }" @click="volumeOpen = true">
+      配樂 <span class="num">{{ game.options.musicVolume }}</span>
+    </button>
     <button v-if="game.players.length" class="icon" @click="emit('roster')">名單</button>
     <button v-if="inGame" class="icon warn" @click="confirmRestart = true">重開</button>
   </header>
+
+  <div v-if="volumeOpen" class="scrim" @click.self="volumeOpen = false">
+    <div class="sheet">
+      <h2>音量</h2>
+      <label class="vol">
+        <span>語音</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="game.options.voiceVolume"
+          @input="game.setOption('voiceVolume', +($event.target as HTMLInputElement).value)"
+        />
+        <span class="num">{{ game.options.voiceVolume }}</span>
+      </label>
+      <label class="vol">
+        <span>配樂</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="game.options.musicVolume"
+          @input="setMusic(+($event.target as HTMLInputElement).value)"
+        />
+        <span class="num">{{ game.options.musicVolume }}</span>
+      </label>
+      <button class="btn" @click="volumeOpen = false">完成</button>
+    </div>
+  </div>
 
   <div v-if="confirmRestart" class="scrim" @click.self="confirmRestart = false">
     <div class="sheet">
@@ -176,5 +205,28 @@ function doRestart() {
 
 .sheet .muted {
   margin: 0 0 18px;
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.vol {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.vol input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--gold);
+}
+
+.vol .num {
+  width: 3ch;
+  text-align: right;
 }
 </style>

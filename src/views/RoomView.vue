@@ -146,7 +146,7 @@ function endDrag() {
         :maxlength="NAME_MAX"
         placeholder="你的名字"
         aria-label="你的名字"
-        @keydown.enter="join(name)"
+        @keydown.enter="!$event.isComposing && join(name)"
       />
       <p v-if="error" class="tiny warn">{{ error }}</p>
       <button class="btn primary spaced" :disabled="!connected" @click="join(name)">加入</button>

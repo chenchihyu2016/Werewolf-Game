@@ -80,6 +80,11 @@ export function simulate(boardId: string, count: number, seed: number): Outcome 
         problems.push(`觀察者模式太早開啟：${id}`)
       }
       if (view.game!.observer && view.game!.me.alive) problems.push(`活人進入觀察者模式：${id}`)
+      if (g.stage.k === 'lastWords' && g.stage.id === id && g.flow === 'dawn' && g.night > 1) {
+        const cause = g.players.find((p) => p.id === id)!.cause
+        if (cause === 'wolf' || cause === 'poison')
+          problems.push(`第 ${g.night} 夜死者有遺言：${id}`)
+      }
       const move = botMove(view, rng)
       if (!move) continue
       const before = { ...g.witchStock }

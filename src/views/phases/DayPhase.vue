@@ -168,7 +168,11 @@ function closeSheet() {
       </template>
       <template v-else>
         <p v-for="n in deadNames" :key="n" class="big wolf">{{ n }}</p>
-        <p class="tiny spaced">死因不公布。出局玩家可留遺言後翻牌。</p>
+        <p class="tiny spaced">
+          死因不公布。{{
+            game.night === 1 ? '首夜出局可留遺言後翻牌。' : '夜晚出局沒有遺言，直接翻牌。'
+          }}
+        </p>
       </template>
     </section>
 

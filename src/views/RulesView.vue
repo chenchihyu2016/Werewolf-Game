@@ -96,7 +96,7 @@ const backTo = (window.history.state?.back as string | undefined) ?? '/'
       <p class="eyebrow">一局的流程</p>
       <p class="tiny">
         夜晚：守衛守人 → 狼人殺人 → 女巫用藥 → 預言家查驗。<br />
-        白天：公布死訊 → 出局者遺言 → 輪流發言 → 投票放逐 → 進入下一夜。
+        白天：公布死訊 → 遺言（只有首夜死者）→ 輪流發言 → 投票放逐（放逐者有遺言）→ 進入下一夜。
       </p>
     </section>
 

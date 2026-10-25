@@ -76,6 +76,7 @@ defineEmits<{ pick: [id: number] }>()
 
 .pbtn:disabled {
   opacity: 0.3;
+  text-decoration: line-through;
   cursor: not-allowed;
 }
 </style>

@@ -18,7 +18,8 @@ const g = computed(() => props.view.game as GameView)
 const p = computed(() => g.value.prompt)
 const act = (a: Action) => emit('send', { t: 'act', a })
 const nameOf = (id: number | null) => g.value.players.find((x) => x.id === id)?.name ?? '—'
-const only = (ids: number[]) => g.value.players.filter((x) => ids.includes(x.id))
+const outside = (ids: number[]) =>
+  g.value.players.filter((x) => !ids.includes(x.id)).map((x) => x.id)
 const latest = computed(() => g.value.log[g.value.log.length - 1] ?? '')
 
 const roleColor = (role: RoleKey) => {
@@ -243,7 +244,12 @@ function detonate(take: number | null) {
 
       <section v-else-if="p?.k === 'lovers'" class="card">
         <p class="eyebrow">連結哪兩位成為情侶</p>
-        <PlayerGrid :players="only(p.options)" :selected-ids="lovers" @pick="pickLover" />
+        <PlayerGrid
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
+          :selected-ids="lovers"
+          @pick="pickLover"
+        />
         <button
           class="btn primary spaced"
           :disabled="lovers.length !== 2"
@@ -256,8 +262,8 @@ function detonate(take: number | null) {
       <section v-else-if="p?.k === 'guard'" class="card">
         <p class="eyebrow">今晚守護誰</p>
         <PlayerGrid
-          :players="only(p.options)"
-          :disabled-ids="p.blocked === null ? [] : [p.blocked]"
+          :players="g.players"
+          :disabled-ids="outside(p.options).concat(p.blocked ?? [])"
           @pick="act({ t: 'guard', target: $event })"
         />
         <p v-if="p.blocked !== null" class="tiny spaced">
@@ -272,7 +278,8 @@ function detonate(take: number | null) {
         <p class="eyebrow">今晚擊殺誰</p>
         <p class="tiny">全部狼人選同一個目標才會鎖定。時間到時取多數，平手則空刀。</p>
         <PlayerGrid
-          :players="only(p.options)"
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
           :selected="p.picks[view.you] ?? null"
           @pick="act({ t: 'wolf', target: $event })"
         />
@@ -285,7 +292,11 @@ function detonate(take: number | null) {
       <section v-else-if="p?.k === 'charm'" class="card">
         <p class="eyebrow">今晚魅惑誰</p>
         <p class="tiny">你死亡時，被魅惑的人會殉情。</p>
-        <PlayerGrid :players="only(p.options)" @pick="act({ t: 'charm', target: $event })" />
+        <PlayerGrid
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
+          @pick="act({ t: 'charm', target: $event })"
+        />
         <p v-if="p.current !== null" class="tiny spaced">
           目前被魅惑的是 {{ nameOf(p.current) }}。
         </p>
@@ -319,7 +330,8 @@ function detonate(take: number | null) {
         <p v-else-if="witchSave && p.noDouble" class="muted no-m">已使用解藥，同一晚不能再下毒。</p>
         <template v-else>
           <PlayerGrid
-            :players="only(p.options)"
+            :players="g.players"
+            :disabled-ids="outside(p.options)"
             :selected="witchPoison"
             @pick="witchPoison = witchPoison === $event ? null : $event"
           />
@@ -340,7 +352,11 @@ function detonate(take: number | null) {
 
       <section v-else-if="p?.k === 'seer'" class="card">
         <p class="eyebrow">今晚查驗誰</p>
-        <PlayerGrid :players="only(p.options)" @pick="act({ t: 'seer', target: $event })" />
+        <PlayerGrid
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
+          @pick="act({ t: 'seer', target: $event })"
+        />
       </section>
     </template>
 
@@ -351,7 +367,11 @@ function detonate(take: number | null) {
     <section v-else-if="g.stage.k === 'hunter'" class="card">
       <template v-if="p?.k === 'shoot'">
         <p class="eyebrow">你要開槍帶走誰</p>
-        <PlayerGrid :players="only(p.options)" @pick="act({ t: 'shoot', target: $event })" />
+        <PlayerGrid
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
+          @pick="act({ t: 'shoot', target: $event })"
+        />
         <button class="btn ghost spaced" @click="act({ t: 'shoot', target: null })">不開槍</button>
       </template>
       <p v-else class="muted no-m">等待 {{ nameOf(g.stage.speaker) }} 決定是否發動技能。</p>
@@ -376,7 +396,8 @@ function detonate(take: number | null) {
       <p class="eyebrow">{{ g.stage.pk ? 'PK 投票' : '投票放逐' }}</p>
       <template v-if="p?.k === 'vote'">
         <PlayerGrid
-          :players="only(p.options)"
+          :players="g.players"
+          :disabled-ids="outside(p.options)"
           :selected="p.chosen ?? null"
           @pick="act({ t: 'vote', target: $event })"
         />
@@ -447,7 +468,11 @@ function detonate(take: number | null) {
         <p class="tiny">自爆後當天不再投票，直接進入黑夜。</p>
         <template v-if="g.events.detonate.take">
           <p class="eyebrow spaced">要帶走誰</p>
-          <PlayerGrid :players="only(g.events.detonate.take)" @pick="detonate($event)" />
+          <PlayerGrid
+            :players="g.players"
+            :disabled-ids="outside(g.events.detonate.take)"
+            @pick="detonate($event)"
+          />
         </template>
         <button class="btn danger spaced" @click="detonate(null)">
           {{ g.events.detonate.take ? '自爆，不帶走任何人' : '確定自爆' }}
@@ -457,7 +482,8 @@ function detonate(take: number | null) {
         <h2>要和誰決鬥？</h2>
         <p class="tiny">對方是狼人則對方出局，是好人則你出局。每局只能決鬥一次。</p>
         <PlayerGrid
-          :players="only(g.events.duel)"
+          :players="g.players"
+          :disabled-ids="outside(g.events.duel)"
           @pick="((eventSheet = 'none'), act({ t: 'duel', target: $event }))"
         />
       </template>

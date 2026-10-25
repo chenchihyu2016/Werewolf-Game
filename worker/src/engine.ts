@@ -315,7 +315,7 @@ function resolveDawn(g: GameState, now: number, rng: Rng) {
   const seeds = resolveNightSeeds(g.actions, g.options)
   const outcome = applyDeaths(g.players, seeds, deathCtx(g, `第 ${g.night} 夜`))
   g.pendingHunters = outcome.pending.map((a) => a.playerId)
-  g.lastWords = outcome.died.map((d) => d.id)
+  g.lastWords = g.night === 1 ? outcome.died.map((d) => d.id) : []
   g.flow = 'dawn'
   g.anchor = speechAnchor(g.players, outcome.died, rng())
   const bear = g.players.find((p) => p.role === 'bear')

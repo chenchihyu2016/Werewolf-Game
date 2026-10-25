@@ -53,6 +53,7 @@ export type ClientMessage =
   | { t: 'rejoin'; token: string }
   | { t: 'seat'; order: number[] }
   | { t: 'kick'; id: number }
+  | { t: 'host'; id: number }
   | {
       t: 'config'
       boardId: string
@@ -140,6 +141,14 @@ export function kick(state: RoomState, id: number): string | null {
   return null
 }
 
+export function transfer(state: RoomState, id: number, online: Set<number>): string | null {
+  if (state.game) return '遊戲開始後不能移交主持人。'
+  if (!state.seats.some((s) => s.id === id)) return '找不到這位玩家。'
+  if (!online.has(id)) return '這位玩家離線，無法設為主持人。'
+  state.ownerId = id
+  return null
+}
+
 export function configure(
   state: RoomState,
   boardId: string,
@@ -179,6 +188,8 @@ export function handle(
       return denied('調整座位') ?? reorder(state, msg.order)
     case 'kick':
       return denied('移除玩家') ?? kick(state, msg.id)
+    case 'host':
+      return denied('移交主持人') ?? transfer(state, msg.id, online)
     case 'config':
       return denied('修改設定') ?? configure(state, msg.boardId, msg.counts, msg.options)
     case 'start': {

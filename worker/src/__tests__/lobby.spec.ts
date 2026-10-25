@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PLAYERS } from '../../../src/game/presets'
-import { hostOf, join, kick, newRoom, rejoin, reorder, type Seat } from '../lobby'
+import { hostOf, join, kick, newRoom, rejoin, reorder, transfer, type Seat } from '../lobby'
 
 function room(n: number) {
   const state = newRoom('ABCD')
@@ -45,6 +45,16 @@ describe('主持人', () => {
 
   it('房主回來後拿回主持權', () => {
     expect(hostOf(room(4), new Set([1, 3]))).toBe(1)
+  })
+
+  it('可以把主持人移交給在線玩家，離線玩家或不存在的座位則拒絕', () => {
+    const state = room(4)
+    const online = new Set([1, 2, 3])
+    expect(transfer(state, 4, online)).not.toBe(null)
+    expect(transfer(state, 9, online)).not.toBe(null)
+    expect(transfer(state, 3, online)).toBe(null)
+    expect(hostOf(state, online)).toBe(3)
+    expect(kick(state, 3)).not.toBe(null)
   })
 })
 

@@ -8,7 +8,6 @@ import { setVoiceVolume, useSpeech } from '../../composables/useSpeech'
 import { setMusicVolume, useHowl } from '../../composables/useHowl'
 import { useWakeLock } from '../../composables/useWakeLock'
 import BottomBar from '../../components/BottomBar.vue'
-import RevealCard from '../../components/RevealCard.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import GameTabs from './GameTabs.vue'
 
@@ -19,10 +18,8 @@ const g = computed(() => props.view.game as GameView)
 const p = computed(() => g.value.prompt)
 const act = (a: Action) => emit('send', { t: 'act', a })
 const nameOf = (id: number | null) => g.value.players.find((x) => x.id === id)?.name ?? '—'
-const alive = computed(() => g.value.players.filter((x) => x.alive))
 const only = (ids: number[]) => g.value.players.filter((x) => ids.includes(x.id))
 const latest = computed(() => g.value.log[g.value.log.length - 1] ?? '')
-const myRole = computed(() => ROLES[g.value.me.role])
 
 const roleColor = (role: RoleKey) => {
   const def = ROLES[role]
@@ -45,10 +42,11 @@ const remaining = computed(() =>
   g.value.deadline === null ? null : Math.max(0, Math.ceil((g.value.deadline - now.value) / 1000)),
 )
 
-const AUDIO_KEY = `werewolf:mp-audio${props.storageSlot ? `:${props.storageSlot}` : ''}`
+const audioKey = () =>
+  `werewolf:mp-audio${props.storageSlot ? `:${props.storageSlot}` : ''}${props.isHost ? ':host' : ''}`
 function loadAudio() {
   try {
-    const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) ?? 'null')
+    const saved = JSON.parse(localStorage.getItem(audioKey()) ?? 'null')
     if (saved) return saved as { voice: number; music: number }
   } catch {}
   return props.isHost ? { voice: 100, music: 50 } : { voice: 0, music: 0 }
@@ -61,10 +59,14 @@ watch(
     setVoiceVolume(a.voice)
     setMusicVolume(a.music)
     try {
-      localStorage.setItem(AUDIO_KEY, JSON.stringify(a))
+      localStorage.setItem(audioKey(), JSON.stringify(a))
     } catch {}
   },
   { deep: true, immediate: true },
+)
+watch(
+  () => props.isHost,
+  () => (audio.value = loadAudio()),
 )
 
 const { say } = useSpeech()
@@ -144,7 +146,6 @@ function resetNotes(clear: boolean) {
 const lovers = ref<number[]>([])
 const witchSave = ref(false)
 const witchPoison = ref<number | null>(null)
-const decoy = ref<number | null>(null)
 const eventSheet = ref<'none' | 'detonate' | 'duel'>('none')
 const confirmEnd = ref(false)
 watch(
@@ -153,7 +154,6 @@ watch(
     lovers.value = []
     witchSave.value = false
     witchPoison.value = null
-    decoy.value = null
     eventSheet.value = 'none'
   },
 )
@@ -211,15 +211,9 @@ function detonate(take: number | null) {
   <GameTabs v-if="tab !== 'game'" v-model:notes="notes" :game="g" :tab="tab" />
 
   <div v-else class="stack">
-    <RevealCard v-if="g.stage.k !== 'result'" prompt="點一下查看你的身分" hint="再點一下即隱藏">
-      <p class="rolebig" :style="{ color: roleColor(g.me.role) }">{{ myRole.name }}</p>
-      <p class="tiny">{{ myRole.summary }}</p>
-      <p v-for="(line, i) in g.me.secrets" :key="i" class="secret">{{ line }}</p>
-    </RevealCard>
-
     <section v-if="g.stage.k === 'deal'" class="card">
       <p class="muted no-m">
-        確認旁邊的人看不到螢幕，再點一下上方卡片查看身分。看完記得再點一下蓋起來。
+        確認旁邊的人看不到螢幕，再到「我的身分」分頁查看。看完記得按「隱藏」。
       </p>
       <button
         v-if="p?.k === 'ready'"
@@ -347,13 +341,6 @@ function detonate(take: number | null) {
       <section v-else-if="p?.k === 'seer'" class="card">
         <p class="eyebrow">今晚查驗誰</p>
         <PlayerGrid :players="only(p.options)" @pick="act({ t: 'seer', target: $event })" />
-      </section>
-
-      <section v-else class="card">
-        <p class="muted">
-          請閉上眼睛。下面的名字可以隨意點，不會有任何效果，旁人也看不出你有沒有身分。
-        </p>
-        <PlayerGrid :players="alive" :selected="decoy" @pick="decoy = $event" />
       </section>
     </template>
 
@@ -617,12 +604,6 @@ function detonate(take: number | null) {
 
 .blood {
   color: var(--blood);
-}
-
-.rolebig {
-  margin: 0 0 6px;
-  font-family: var(--serif);
-  font-size: 34px;
 }
 
 .secret {

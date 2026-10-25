@@ -29,7 +29,12 @@ const canStart = computed(
     countsTotal(view.value.counts) === view.value.seats.length,
 )
 
-const joinUrl = `${location.origin}${location.pathname}#/room/${code}`
+const lanIp = import.meta.env.VITE_LAN_IP
+const origin =
+  import.meta.env.DEV && lanIp && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? `${location.protocol}//${lanIp}:${location.port}`
+    : location.origin
+const joinUrl = `${origin}${location.pathname}#/room/${code}`
 const qr = ref('')
 QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: '#eceaf4', light: '#0000' } })
   .then((url) => (qr.value = url))
@@ -135,6 +140,13 @@ function endDrag() {
           </span>
           <span v-if="!s.online" class="tiny">離線</span>
           <template v-if="isHost">
+            <button
+              v-if="s.id !== view.you && s.online"
+              class="pass"
+              @click="send({ t: 'host', id: s.id })"
+            >
+              設為主持
+            </button>
             <button
               v-if="s.id !== view.you"
               class="kick"
@@ -285,6 +297,15 @@ function endDrag() {
   background: transparent;
   color: var(--faint);
   font-size: 18px;
+}
+
+.pass {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .grip {

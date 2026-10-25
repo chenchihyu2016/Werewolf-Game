@@ -84,7 +84,12 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
 <style scoped>
 .table {
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 8px;
 }
 
 .controls {
@@ -95,8 +100,6 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
-  padding: 10px 0;
   background: var(--ground);
   font-size: 13px;
 }
@@ -126,8 +129,17 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, calc(390px * var(--zoom)));
-  gap: 12px;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .cell-head {
@@ -140,8 +152,9 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 }
 
 .cell iframe {
-  width: 390px;
-  height: 760px;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--ground);

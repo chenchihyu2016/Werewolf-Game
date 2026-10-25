@@ -14,8 +14,8 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"{src,worker}/**/*.{ts,vue,css}\"",
-    "dev:server": "wrangler dev --config worker/wrangler.jsonc --ip 0.0.0.0",
-    "deploy": "yarn build && wrangler deploy --config worker/wrangler.jsonc"
+    "dev:server": "NODE_OPTIONS=--use-system-ca wrangler dev --config worker/wrangler.jsonc --ip 0.0.0.0",
+    "deploy": "yarn build && NODE_OPTIONS=--use-system-ca wrangler deploy --config worker/wrangler.jsonc"
   },
   "dependencies": {
     "pinia": "^4.0.3",

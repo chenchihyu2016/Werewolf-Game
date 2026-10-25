@@ -94,14 +94,16 @@ worker/           多人連線後端（Cloudflare Worker + Durable Object）
 免費方案就夠用，不需要信用卡。
 
 1. 註冊 Cloudflare：https://dash.cloudflare.com/sign-up
-2. 登入：`npx wrangler login`，在打開的瀏覽器頁面按 Allow。用 `npx wrangler whoami` 確認登入成功。
+2. 登入：`NODE_OPTIONS=--use-system-ca npx wrangler login`，在打開的瀏覽器頁面按 Allow。
+   用 `npx wrangler whoami` 確認登入成功。
 3. 部署：`yarn deploy`。第一次部署時，Cloudflare 會請你取一個 `workers.dev` 子網域。
 4. 網址是 `https://werewolf.<子網域>.workers.dev`。
 
 - **hash 路由**：網址用 `/#/room/房號` 的形式，重新整理不會 404。
 - **房間會自動刪除**：閒置 24 小時後，房間連同資料一起刪除。
-- **公司網路**：如果 `wrangler login` 或部署出現 `unable to get local issuer certificate`，
-  是網路在檢查 HTTPS 流量。改用手機熱點，或用 `NODE_EXTRA_CA_CERTS` 指定公司的根憑證。
+- **`--use-system-ca`**：電腦上有攔截 HTTPS 的資安軟體時（例如 Check Point Harmony SASE），
+  Node 預設不信任它的憑證，wrangler 會出現 `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`。
+  這個參數讓 Node 改用系統鑰匙圈的憑證，`yarn dev:server` 與 `yarn deploy` 已經內建。
 
 > 本機直接用 `file://` 開 `dist/index.html` 時，語音合成與防鎖屏會失效 ——
 > 這兩個 API 需要 HTTPS 或 localhost，不是 bug。

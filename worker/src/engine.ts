@@ -332,7 +332,7 @@ function resolveDawn(g: GameState, now: number, rng: Rng) {
 
 function proceed(g: GameState, now: number) {
   const w = checkWin(g.players, g.options, g.lovers)
-  if (w) return finish(g, w, winReason(g.players, g.options, w), now)
+  if (w) return finish(g, w, winReason(g.players, g.options, w, g.lovers), now)
   const hunter = g.pendingHunters[0]
   if (hunter !== undefined) {
     g.log.push(`${nameOf(g, hunter)}，你要選擇開槍嗎？`)

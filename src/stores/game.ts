@@ -370,7 +370,7 @@ export const useGameStore = defineStore('game', () => {
     const w = checkWin(players.value, options.value, lovers.value)
     if (w) {
       winner.value = w
-      winReasonText.value = winReason(players.value, options.value, w)
+      winReasonText.value = winReason(players.value, options.value, w, lovers.value)
       phase.value = 'result'
       persist()
       return true

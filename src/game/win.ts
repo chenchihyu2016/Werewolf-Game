@@ -1,33 +1,43 @@
 import type { GameOptions, Player, Winner } from './types'
 import { isGod, isPlainVillager, isWolf } from './roles'
 
+type Faction = 'wolf' | 'good' | 'third'
+
+export function factionOf(
+  players: Player[],
+  lovers: [number, number] | null,
+): (p: Player) => Faction {
+  const a = lovers && players.find((p) => p.id === lovers[0])
+  const b = lovers && players.find((p) => p.id === lovers[1])
+  const cross = !!a && !!b && isWolf(a) !== isWolf(b)
+  const wolfPair = !!a && !!b && isWolf(a) && isWolf(b)
+  return (p) => {
+    if (cross && (p.id === a?.id || p.id === b?.id || p.role === 'cupid')) return 'third'
+    if (isWolf(p) || (wolfPair && p.role === 'cupid')) return 'wolf'
+    return 'good'
+  }
+}
+
 export function checkWin(
   players: Player[],
   opts: GameOptions,
   lovers: [number, number] | null = null,
 ): Winner {
+  const faction = factionOf(players, lovers)
   const living = players.filter((p) => p.alive)
-  const wolves = living.filter(isWolf)
-  const goods = living.filter((p) => !isWolf(p))
-  const gods = living.filter(isGod)
-  const villagers = living.filter(isPlainVillager)
+  const wolves = living.filter((p) => faction(p) === 'wolf')
+  const goods = living.filter((p) => faction(p) === 'good')
+  const third = living.filter((p) => faction(p) === 'third')
+  const goodGod = (p: Player) => faction(p) === 'good' && isGod(p)
+  const goodVillager = (p: Player) => faction(p) === 'good' && isPlainVillager(p)
 
-  if (lovers) {
-    const a = players.find((p) => p.id === lovers[0])
-    const b = players.find((p) => p.id === lovers[1])
-    const thirdParty = (p: Player) => p.id === a?.id || p.id === b?.id || p.role === 'cupid'
-    if (a?.alive && b?.alive && isWolf(a) !== isWolf(b) && living.every(thirdParty)) {
-      return 'lovers'
-    }
-  }
-
-  if (wolves.length === 0) return 'good'
+  if (third.length > 0 && wolves.length === 0 && goods.length === 0) return 'lovers'
+  if (wolves.length === 0) return third.length === 0 ? 'good' : null
+  if (third.length > 0) return null
 
   if (opts.winMode === 'side') {
-    const hadGods = players.some(isGod)
-    const hadVillagers = players.some(isPlainVillager)
-    if (hadGods && gods.length === 0) return 'wolf'
-    if (hadVillagers && villagers.length === 0) return 'wolf'
+    if (players.some(goodGod) && !living.some(goodGod)) return 'wolf'
+    if (players.some(goodVillager) && !living.some(goodVillager)) return 'wolf'
   } else if (goods.length === 0) {
     return 'wolf'
   }
@@ -36,17 +46,25 @@ export function checkWin(
   return null
 }
 
-export function winReason(players: Player[], opts: GameOptions, winner: Winner): string {
+export function winReason(
+  players: Player[],
+  opts: GameOptions,
+  winner: Winner,
+  lovers: [number, number] | null = null,
+): string {
+  const faction = factionOf(players, lovers)
   const living = players.filter((p) => p.alive)
-  if (winner === 'lovers') return '場上只剩跨陣營的情侶與丘比特，第三方獲勝。'
-  if (winner === 'good') return '狼人全部出局。'
+  const goodGod = (p: Player) => faction(p) === 'good' && isGod(p)
+  const goodVillager = (p: Player) => faction(p) === 'good' && isPlainVillager(p)
+  if (winner === 'lovers') return '第三方淘汰了其他所有陣營，獲勝。'
+  if (winner === 'good') {
+    return players.some((p) => faction(p) === 'third') ? '狼人與第三方全部出局。' : '狼人全部出局。'
+  }
   if (winner !== 'wolf') return ''
   if (opts.winMode === 'side') {
-    if (players.some(isGod) && !living.some(isGod)) return '神職全部出局（屠邊）。'
-    if (players.some(isPlainVillager) && !living.some(isPlainVillager)) {
-      return '平民全部出局（屠邊）。'
-    }
-  } else if (!living.some((p) => !isWolf(p))) {
+    if (players.some(goodGod) && !living.some(goodGod)) return '神職全部出局（屠邊）。'
+    if (players.some(goodVillager) && !living.some(goodVillager)) return '平民全部出局（屠邊）。'
+  } else if (!living.some((p) => faction(p) === 'good')) {
     return '好人全部出局（屠城）。'
   }
   return '存活的狼人數已追平好人。'
@@ -59,15 +77,21 @@ export function forcedNightWin(
   witchStock: { antidote: boolean; poison: boolean },
   nextNight: number,
 ): string | null {
-  if (opts.winMode !== 'side' || lovers) return null
+  if (opts.winMode !== 'side') return null
+  const faction = factionOf(players, lovers)
   const living = players.filter((p) => p.alive)
-  const wolves = living.filter(isWolf)
+  if (living.some((p) => faction(p) === 'third')) return null
+  const wolves = living.filter((p) => faction(p) === 'wolf')
   if (wolves.length === 0 || living.some((p) => p.role === 'guard')) return null
   const witch = living.find((p) => p.role === 'witch')
-  if (witch && witchStock.poison && wolves.length === 1) return null
+  const onePoisonWipes =
+    wolves.length === 1 || (wolves.length === 2 && wolves.every((w) => lovers?.includes(w.id)))
+  if (witch && witchStock.poison && onePoisonWipes) return null
+  const goodGod = (p: Player) => faction(p) === 'good' && isGod(p)
+  const goodVillager = (p: Player) => faction(p) === 'good' && isPlainVillager(p)
   const sides = [
-    { label: '神職', had: players.some(isGod), left: living.filter(isGod) },
-    { label: '平民', had: players.some(isPlainVillager), left: living.filter(isPlainVillager) },
+    { label: '神職', had: players.some(goodGod), left: living.filter(goodGod) },
+    { label: '平民', had: players.some(goodVillager), left: living.filter(goodVillager) },
   ]
   for (const side of sides) {
     if (!side.had || side.left.length !== 1) continue

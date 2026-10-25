@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BOARDS } from '../../../src/game/presets'
-import { ROLES } from '../../../src/game/roles'
+import { isWolf, ROLES } from '../../../src/game/roles'
 import { checkWin } from '../../../src/game/win'
 import { handle, join, newRoom, viewFor, type ClientMessage, type RoomState } from '../lobby'
 import { nextWake, tick, type Rng } from '../engine'
@@ -124,6 +124,14 @@ export function simulate(boardId: string, count: number, seed: number): Outcome 
   if (g.lovers) {
     const [a, b] = g.lovers.map((id) => g.players.find((p) => p.id === id)!)
     if (a.alive !== b.alive) problems.push(`情侶沒有一起死亡：${a.id}/${b.id}`)
+    const cupid = g.players.find((p) => p.role === 'cupid')
+    const third = isWolf(a) !== isWolf(b) ? [a, b, ...(cupid ? [cupid] : [])] : []
+    if (g.winner && g.winner !== 'lovers' && third.some((p) => p.alive))
+      problems.push(`第三方還活著卻判${g.winner}勝`)
+    if (g.winner === 'lovers' && g.players.some((p) => p.alive && !third.includes(p)))
+      problems.push('第三方獲勝時還有其他陣營的人活著')
+    if (isWolf(a) && isWolf(b) && cupid?.alive && g.winner === 'good')
+      problems.push('雙狼情侶的丘比特還活著卻判好人勝')
   }
   if (witchUses.antidote > 1 || witchUses.poison > 1) problems.push('女巫的藥用了不只一次')
   g.players
@@ -167,7 +175,7 @@ describe.runIf(process.env.SIM_REPORT)('多局模擬報告', () => {
         lines.push(`${e.count} 局｜${kind}\n    例：${e.example}`)
       })
     process.stdout.write(lines.join('\n') + '\n')
-  })
+  }, 0)
 })
 
 describe.skipIf(process.env.SIM_REPORT)('多局模擬', () => {

@@ -5,7 +5,7 @@ import prettier from '@vue/eslint-config-prettier'
 import globals from 'globals'
 
 export default ts.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', '**/.wrangler/**'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...vue.configs['flat/recommended'],

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useGameStore } from '../stores/game'
 import { ROLES } from '../game/roles'
-import HoldToReveal from './HoldToReveal.vue'
+import RevealCard from './RevealCard.vue'
 
 const game = useGameStore()
 defineEmits<{ close: [] }>()
@@ -23,15 +23,15 @@ const teamColor = (role: keyof typeof ROLES) => {
         </span>
       </div>
 
-      <p class="tiny reveal-note">身分只有法官能看。長按下方區塊才會顯示。</p>
-      <HoldToReveal prompt="長按顯示所有身分">
+      <p class="tiny reveal-note">身分只有法官能看。點一下下方區塊才會顯示，再點一下隱藏。</p>
+      <RevealCard prompt="點一下顯示所有身分">
         <div class="chips">
           <span v-for="p in game.players" :key="p.id" class="chip" :class="{ dead: !p.alive }">
             {{ p.seat }}. {{ p.name }}
             <b :style="{ color: teamColor(p.role) }">{{ ROLES[p.role].name }}</b>
           </span>
         </div>
-      </HoldToReveal>
+      </RevealCard>
 
       <button class="btn" @click="$emit('close')">關閉</button>
     </div>

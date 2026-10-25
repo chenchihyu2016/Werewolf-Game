@@ -8,7 +8,7 @@ import { setVoiceVolume, useSpeech } from '../../composables/useSpeech'
 import { setMusicVolume, useHowl } from '../../composables/useHowl'
 import { useWakeLock } from '../../composables/useWakeLock'
 import BottomBar from '../../components/BottomBar.vue'
-import HoldToReveal from '../../components/HoldToReveal.vue'
+import RevealCard from '../../components/RevealCard.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import GameTabs from './GameTabs.vue'
 
@@ -211,14 +211,16 @@ function detonate(take: number | null) {
   <GameTabs v-if="tab !== 'game'" v-model:notes="notes" :game="g" :tab="tab" />
 
   <div v-else class="stack">
-    <HoldToReveal v-if="g.stage.k !== 'result'" prompt="長按查看你的身分" hint="放開手指即隱藏">
+    <RevealCard v-if="g.stage.k !== 'result'" prompt="點一下查看你的身分" hint="再點一下即隱藏">
       <p class="rolebig" :style="{ color: roleColor(g.me.role) }">{{ myRole.name }}</p>
       <p class="tiny">{{ myRole.summary }}</p>
       <p v-for="(line, i) in g.me.secrets" :key="i" class="secret">{{ line }}</p>
-    </HoldToReveal>
+    </RevealCard>
 
     <section v-if="g.stage.k === 'deal'" class="card">
-      <p class="muted no-m">確認旁邊的人看不到螢幕，再長按上方卡片查看身分。</p>
+      <p class="muted no-m">
+        確認旁邊的人看不到螢幕，再點一下上方卡片查看身分。看完記得再點一下蓋起來。
+      </p>
       <button
         v-if="p?.k === 'ready'"
         class="btn primary spaced"

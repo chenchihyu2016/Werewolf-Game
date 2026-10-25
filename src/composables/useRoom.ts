@@ -8,8 +8,9 @@ import {
 } from '../../worker/src/lobby'
 import { botMove } from '../../worker/src/bot'
 
-export const SERVER_URL: string =
-  import.meta.env.VITE_SERVER_URL ?? `${location.protocol}//${location.hostname}:8787`
+export const SERVER_URL: string = import.meta.env.DEV
+  ? `${location.protocol}//${location.hostname}:8787`
+  : location.origin
 
 const RETRY_MS = 1500
 

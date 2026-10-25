@@ -15,7 +15,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"{src,worker}/**/*.{ts,vue,css}\"",
     "dev:server": "wrangler dev --config worker/wrangler.jsonc --ip 0.0.0.0",
-    "deploy:server": "wrangler deploy --config worker/wrangler.jsonc"
+    "deploy": "yarn build && wrangler deploy --config worker/wrangler.jsonc"
   },
   "dependencies": {
     "pinia": "^4.0.3",

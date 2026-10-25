@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import vueDevTools from 'vite-plugin-vue-devtools'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), vueDevTools({ launchEditor: 'code' })],
   test: {
     include: ['src/**/*.spec.ts'],
     environment: 'node',

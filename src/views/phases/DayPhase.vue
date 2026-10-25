@@ -13,7 +13,7 @@ const { say, sayNow } = useSpeech()
 const timer = useTimer()
 
 const deadNames = computed(() => game.dayDeaths.map((d) => game.nameOf(d.id)))
-const speaker = computed(() => game.alivePlayers[game.speechIndex] ?? null)
+const speaker = computed(() => game.speechOrder[game.speechIndex] ?? null)
 const noVoteRight = computed(() => game.alivePlayers.filter((p) => !p.canVote))
 
 onMounted(() => {
@@ -65,14 +65,15 @@ function announce(line: string, interrupt = false) {
 
 function shoot(id: number | null) {
   const died = game.hunterShoot(id)
-  if (id !== null) announce(`${game.nameOf(id)} 出局了。${alsoOut(died, [id])}`)
+  if (id !== null) announce(`${game.nameOf(id)} 出局了，請發表遺言。${alsoOut(died, [id])}`)
 }
 
 function confirmVote() {
   const target = game.voteTarget
   const died = game.castVote()
   if (target === null) announce('平票，本輪沒有人出局。')
-  else announce(`${game.nameOf(target)} 被投票出局。${alsoOut(died, [target])}`)
+  else if (died.includes(target))
+    announce(`${game.nameOf(target)} 被投票出局，請發表遺言。${alsoOut(died, [target])}`)
 }
 
 const eventSheet = ref<'none' | 'menu' | 'detonate' | 'detonateTake' | 'knight' | 'knightTarget'>(

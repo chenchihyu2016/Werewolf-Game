@@ -53,11 +53,12 @@ function doRestart() {
       {{ game.alivePlayers.length }}/{{ game.players.length }}
     </span>
     <span class="spacer" />
-    <button class="icon" :class="{ on: game.options.voiceVolume > 0 }" @click="volumeOpen = true">
-      語音 <span class="num">{{ game.options.voiceVolume }}</span>
-    </button>
-    <button class="icon" :class="{ on: game.options.musicVolume > 0 }" @click="volumeOpen = true">
-      配樂 <span class="num">{{ game.options.musicVolume }}</span>
+    <button
+      class="icon"
+      :class="{ on: game.options.voiceVolume > 0 || game.options.musicVolume > 0 }"
+      @click="volumeOpen = true"
+    >
+      音量
     </button>
     <button v-if="game.players.length" class="icon" @click="emit('roster')">名單</button>
     <button v-if="inGame" class="icon warn" @click="confirmRestart = true">重開</button>

@@ -2,13 +2,13 @@ import type { NightSound } from '../game/types'
 
 const NIGHT_SOUND_FILES: Record<NightSound, string> = {
   howl: 'howl.mp3',
-  piano: 'The quiet beauty of everyday life Piano Playlist.mp3',
+  piano: 'Chopin - Nocturne in E Flat Major (Op. 9 No. 2).mp3',
   snowfall: 'øneheart x reidenshi - snowfall.mp3',
 }
 const LOOP_GAP_MS = 8000
 const FADE_IN_MS = 4000
 // Replacing a file under the same name will not reach players until this name changes
-const CACHE_NAME = 'night-sounds-v1'
+const CACHE_NAME = 'night-sounds-v2'
 const POS_KEY = 'werewolf-judge:night-sound-pos'
 
 const urlOf = (sound: NightSound) =>

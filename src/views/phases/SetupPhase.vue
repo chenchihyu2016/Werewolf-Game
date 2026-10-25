@@ -56,6 +56,25 @@ const nightSounds: { value: NightSound; label: string }[] = [
   { value: 'snowfall', label: '雪落' },
 ]
 
+const dragFrom = ref<number | null>(null)
+
+function startDrag(i: number, e: PointerEvent) {
+  dragFrom.value = i
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+
+function dragOver(e: PointerEvent) {
+  if (dragFrom.value === null) return
+  const seat = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-seat]')
+  if (!seat) return
+  const to = Number(seat.dataset.seat)
+  if (to === dragFrom.value) return
+  const list = [...game.names]
+  list.splice(to, 0, ...list.splice(dragFrom.value, 1))
+  game.setNames(list)
+  dragFrom.value = to
+}
+
 const teamTag = (role: RoleKey) => {
   const def = ROLES[role]
   if (def.team === 'wolf') return { text: '狼', color: 'var(--blood)', border: '#5a2a30' }
@@ -155,17 +174,37 @@ const teamTag = (role: RoleKey) => {
 
     <section class="card">
       <p class="eyebrow">四・玩家名單</p>
-      <p class="tiny names-note">依座位順序填寫。MVP 與死訊都會用到這些名字。</p>
+      <p class="tiny names-note">
+        依座位順序填寫，按住右側 ≡ 拖曳可調整座位。MVP 與死訊都會用到這些名字。
+      </p>
       <div class="names">
-        <input
+        <div
           v-for="i in game.playerCount"
-          :id="`player-name-${i}`"
           :key="i"
-          v-model="game.names[i - 1]"
-          type="text"
-          maxlength="10"
-          :aria-label="`第 ${i} 位玩家`"
-        />
+          class="seat"
+          :class="{ dragging: dragFrom === i - 1 }"
+          :data-seat="i - 1"
+        >
+          <span class="no">{{ i }}</span>
+          <input
+            :id="`player-name-${i}`"
+            v-model="game.names[i - 1]"
+            type="text"
+            maxlength="10"
+            :aria-label="`第 ${i} 位玩家`"
+          />
+          <!-- ponytail: pointer-only reorder, add arrow-key moves if keyboard users need it -->
+          <span
+            class="grip"
+            aria-hidden="true"
+            @pointerdown="startDrag(i - 1, $event)"
+            @pointermove="dragOver"
+            @pointerup="dragFrom = null"
+            @pointercancel="dragFrom = null"
+          >
+            ≡
+          </span>
+        </div>
       </div>
     </section>
 
@@ -286,7 +325,7 @@ const teamTag = (role: RoleKey) => {
       <div class="roleline">
         <div class="txt">
           <b>夜晚配樂</b>
-          <p class="tiny">天黑時淡入並循環播放，天亮後淡出。音量在上方的「配樂」調整。</p>
+          <p class="tiny">天黑時淡入並循環播放，天亮後淡出。音量在上方的「音量」調整。</p>
         </div>
         <div class="segmented">
           <button
@@ -519,8 +558,34 @@ const teamTag = (role: RoleKey) => {
 
 .names {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat .no {
+  width: 2ch;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+
+.seat.dragging input {
+  border-color: var(--gold);
+}
+
+.grip {
+  padding: 8px 12px;
+  color: var(--faint);
+  font-size: 20px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 .select {
@@ -535,7 +600,8 @@ const teamTag = (role: RoleKey) => {
 }
 
 .names input {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 11px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -567,10 +633,6 @@ const teamTag = (role: RoleKey) => {
 }
 
 @media (max-width: 380px) {
-  .names {
-    grid-template-columns: 1fr;
-  }
-
   .hero h1 {
     font-size: 26px;
   }

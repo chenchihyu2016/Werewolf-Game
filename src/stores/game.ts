@@ -62,6 +62,7 @@ export const useGameStore = defineStore('game', () => {
   const hunterFromVote = ref(false)
   const bearGrowl = ref<boolean | null>(null)
   const speechIndex = ref(0)
+  const speechAnchor = ref(0)
   const voteTarget = ref<number | null>(null)
   const voteChosen = ref(false)
   const lastVotedOut = ref<number | null>(null)
@@ -102,6 +103,7 @@ export const useGameStore = defineStore('game', () => {
       hunterFromVote: hunterFromVote.value,
       bearGrowl: bearGrowl.value,
       speechIndex: speechIndex.value,
+      speechAnchor: speechAnchor.value,
       voteTarget: voteTarget.value,
       voteChosen: voteChosen.value,
       lastVotedOut: lastVotedOut.value,
@@ -141,6 +143,7 @@ export const useGameStore = defineStore('game', () => {
     hunterFromVote.value = s.hunterFromVote
     bearGrowl.value = s.bearGrowl
     speechIndex.value = s.speechIndex
+    speechAnchor.value = s.speechAnchor ?? 0
     voteTarget.value = s.voteTarget
     voteChosen.value = s.voteChosen
     lastVotedOut.value = s.lastVotedOut ?? null
@@ -186,6 +189,12 @@ export const useGameStore = defineStore('game', () => {
   const canUndo = computed(() => history.value.length > 0)
 
   const alivePlayers = computed(() => players.value.filter((p) => p.alive))
+  const speechOrder = computed(() => {
+    const i = alivePlayers.value.findIndex((p) => p.seat > speechAnchor.value)
+    return i <= 0
+      ? alivePlayers.value
+      : [...alivePlayers.value.slice(i), ...alivePlayers.value.slice(0, i)]
+  })
   const boardsForCount = computed(() => BOARDS[playerCount.value] ?? [])
   const total = computed(() => countsTotal(counts.value))
   const boardValid = computed(() => total.value === playerCount.value)
@@ -326,6 +335,10 @@ export const useGameStore = defineStore('game', () => {
     idiotRevealedToday.value = outcome.idiotRevealed
     pendingHunters.value = outcome.pending.map((a) => a.playerId)
     hunterFromVote.value = false
+    const alive = alivePlayers.value
+    speechAnchor.value = outcome.died.length
+      ? Math.max(...outcome.died.map((d) => byId(d.id)?.seat ?? 0))
+      : (alive[Math.floor(Math.random() * alive.length)]?.seat ?? 1) - 1
 
     const bear = players.value.find((p) => p.role === 'bear')
     bearGrowl.value = bear ? bearGrowls(players.value, bear.id, options.value) : null
@@ -365,7 +378,7 @@ export const useGameStore = defineStore('game', () => {
   function afterReveal() {
     snapshot()
     if (settleOrContinue(false)) return
-    dayStep.value = options.value.speechMode === 'none' ? 'vote' : 'speech'
+    dayStep.value = 'speech'
     speechIndex.value = 0
     persist()
   }
@@ -398,7 +411,7 @@ export const useGameStore = defineStore('game', () => {
       }
       return died
     }
-    dayStep.value = options.value.speechMode === 'none' ? 'vote' : 'speech'
+    dayStep.value = 'speech'
     persist()
     return died
   }
@@ -572,6 +585,7 @@ export const useGameStore = defineStore('game', () => {
     night,
     dealIndex,
     alivePlayers,
+    speechOrder,
     nightSteps,
     nightStepIndex,
     nightActions,

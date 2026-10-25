@@ -5,6 +5,8 @@ import QRCode from 'qrcode'
 import { NAME_MAX } from '../../worker/src/lobby'
 import { countsTotal, MIN_PLAYERS } from '../game/presets'
 import { useRoom } from '../composables/useRoom'
+import { setVoiceVolume, useSpeech } from '../composables/useSpeech'
+import { setMusicVolume } from '../composables/useHowl'
 import BottomBar from '../components/BottomBar.vue'
 import LobbyConfig from './room/LobbyConfig.vue'
 import GamePanel from './room/GamePanel.vue'
@@ -17,6 +19,30 @@ const { view, error, connected, gone, send, join } = useRoom(
   slot,
   () => route.query.bot === '1',
 )
+
+const AUDIO_KEY = `werewolf:mp-volume${slot ? `:${slot}` : ''}`
+function loadAudio() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) ?? 'null')
+    if (saved) return saved as { voice: number; music: number }
+  } catch {}
+  return { voice: 100, music: 50 }
+}
+const audio = ref(loadAudio())
+const audioOpen = ref(false)
+watch(
+  audio,
+  (a) => {
+    setVoiceVolume(a.voice)
+    setMusicVolume(a.music)
+    try {
+      localStorage.setItem(AUDIO_KEY, JSON.stringify(a))
+    } catch {}
+  },
+  { deep: true, immediate: true },
+)
+
+const { say } = useSpeech()
 
 const name = ref(String(route.query.name ?? ''))
 if (route.query.name !== undefined) join(name.value)
@@ -84,7 +110,14 @@ function endDrag() {
 
 <template>
   <main v-if="view?.game" class="app-shell">
-    <GamePanel :view="view" :is-host="isHost" :storage-slot="slot" @send="send" />
+    <GamePanel
+      :view="view"
+      :is-host="isHost"
+      :storage-slot="slot"
+      :audio="audio"
+      @send="send"
+      @audio="audioOpen = true"
+    />
     <p v-if="!connected" class="tiny warn">連線中斷，正在重新連線…</p>
     <p v-if="error" class="tiny warn">{{ error }}</p>
   </main>
@@ -93,6 +126,9 @@ function endDrag() {
     <header class="head">
       <p class="eyebrow">房號</p>
       <h1 class="code">{{ code }}</h1>
+      <button v-if="view" class="btn ghost spaced" @click="audioOpen = true">
+        音量：語音 {{ audio.voice }}・配樂 {{ audio.music }}
+      </button>
       <p v-if="!connected && !gone" class="tiny warn">連線中斷，正在重新連線…</p>
     </header>
 
@@ -183,6 +219,29 @@ function endDrag() {
       <p v-else class="tiny wait">等待主持人開始遊戲…</p>
     </BottomBar>
   </main>
+
+  <div v-if="audioOpen" class="scrim" @click.self="audioOpen = false">
+    <div class="sheet">
+      <h2>這支手機的音量</h2>
+      <p class="tiny">
+        每支手機各自調整。大家在同一個場地時，可以只留一支手機開聲音，避免聲音重疊。
+      </p>
+      <label class="vol">
+        <span>語音</span>
+        <input v-model.number="audio.voice" type="range" min="0" max="100" step="5" />
+        <span class="num">{{ audio.voice }}</span>
+      </label>
+      <label class="vol">
+        <span>配樂</span>
+        <input v-model.number="audio.music" type="range" min="0" max="100" step="5" />
+        <span class="num">{{ audio.music }}</span>
+      </label>
+      <div class="btn-row">
+        <button class="btn ghost" @click="say('天黑請閉眼。', audio.voice > 0)">試聽語音</button>
+        <button class="btn" @click="audioOpen = false">完成</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -321,5 +380,51 @@ function endDrag() {
   width: 100%;
   margin: 0;
   text-align: center;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(5, 6, 12, 0.78);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 600px;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 22px 18px;
+  padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+}
+
+.sheet h2 {
+  margin-bottom: 10px;
+  font-size: 21px;
+}
+
+.vol {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.vol input {
+  flex: 1;
+  accent-color: var(--gold);
+}
+
+.num {
+  width: 3ch;
+  font-family: var(--mono);
+  text-align: right;
 }
 </style>

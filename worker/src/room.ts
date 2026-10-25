@@ -100,7 +100,9 @@ export class Room extends DurableObject {
       this.ctx.getWebSockets().forEach((ws) => ws.close(CLOSE_NO_ROOM, 'room expired'))
       return
     }
-    if (this.state.game && tick(this.state.game, now, rng)) this.broadcast()
+    if (this.state.game && this.online().size > 0 && tick(this.state.game, now, rng)) {
+      this.broadcast()
+    }
     await this.save(false)
   }
 
@@ -133,7 +135,7 @@ export class Room extends DurableObject {
   private async save(active = true) {
     if (active) this.idleAt = Date.now() + IDLE_MS
     await this.ctx.storage.put({ state: this.state, idleAt: this.idleAt })
-    const wake = this.state?.game ? nextWake(this.state.game) : null
+    const wake = this.state?.game && this.online().size > 0 ? nextWake(this.state.game) : null
     await this.ctx.storage.setAlarm(
       Math.min(Math.max(wake ?? Infinity, Date.now() + 500), this.idleAt),
     )

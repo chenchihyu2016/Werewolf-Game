@@ -5,15 +5,20 @@ import { ROLES } from '../../game/roles'
 import type { RoleKey } from '../../game/types'
 import type { ClientMessage, RoomView } from '../../../worker/src/lobby'
 import type { Action, GameView } from '../../../worker/src/engine'
-import { setVoiceVolume, useSpeech } from '../../composables/useSpeech'
-import { setMusicVolume, useHowl } from '../../composables/useHowl'
+import { useSpeech } from '../../composables/useSpeech'
+import { useHowl } from '../../composables/useHowl'
 import { useWakeLock } from '../../composables/useWakeLock'
 import BottomBar from '../../components/BottomBar.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import GameTabs from './GameTabs.vue'
 
-const props = defineProps<{ view: RoomView; isHost: boolean; storageSlot: string }>()
-const emit = defineEmits<{ send: [msg: ClientMessage] }>()
+const props = defineProps<{
+  view: RoomView
+  isHost: boolean
+  storageSlot: string
+  audio: { voice: number; music: number }
+}>()
+const emit = defineEmits<{ send: [msg: ClientMessage]; audio: [] }>()
 
 const g = computed(() => props.view.game as GameView)
 const p = computed(() => g.value.prompt)
@@ -44,33 +49,6 @@ const remaining = computed(() =>
   g.value.deadline === null ? null : Math.max(0, Math.ceil((g.value.deadline - now.value) / 1000)),
 )
 
-const audioKey = () =>
-  `werewolf:mp-audio${props.storageSlot ? `:${props.storageSlot}` : ''}${props.isHost ? ':host' : ''}`
-function loadAudio() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(audioKey()) ?? 'null')
-    if (saved) return saved as { voice: number; music: number }
-  } catch {}
-  return props.isHost ? { voice: 100, music: 50 } : { voice: 0, music: 0 }
-}
-const audio = ref(loadAudio())
-const audioOpen = ref(false)
-watch(
-  audio,
-  (a) => {
-    setVoiceVolume(a.voice)
-    setMusicVolume(a.music)
-    try {
-      localStorage.setItem(audioKey(), JSON.stringify(a))
-    } catch {}
-  },
-  { deep: true, immediate: true },
-)
-watch(
-  () => props.isHost,
-  () => (audio.value = loadAudio()),
-)
-
 const { say } = useSpeech()
 const howl = useHowl()
 const wakeLock = useWakeLock()
@@ -78,14 +56,14 @@ let spoken = g.value.log.length
 watch(
   () => g.value.log.length,
   (len) => {
-    g.value.log.slice(spoken, len).forEach((line) => say(line, audio.value.voice > 0))
+    g.value.log.slice(spoken, len).forEach((line) => say(line, props.audio.voice > 0))
     spoken = len
   },
 )
 watch(
   () => g.value.stage.k === 'night',
   (night) => {
-    if (night) void howl.play(audio.value.music > 0, 'piano')
+    if (night) void howl.play(props.audio.music > 0, 'piano')
     else howl.fadeOut(4000)
   },
   { immediate: true },
@@ -187,11 +165,7 @@ function detonate(take: number | null) {
     </span>
     <span v-if="remaining !== null" class="count">{{ remaining }} 秒</span>
     <span class="spacer" />
-    <button
-      class="icon"
-      :class="{ on: audio.voice > 0 || audio.music > 0 }"
-      @click="audioOpen = true"
-    >
+    <button class="icon" :class="{ on: audio.voice > 0 || audio.music > 0 }" @click="emit('audio')">
       音量
     </button>
     <button
@@ -500,24 +474,6 @@ function detonate(take: number | null) {
     </div>
   </div>
 
-  <div v-if="audioOpen" class="scrim" @click.self="audioOpen = false">
-    <div class="sheet">
-      <h2>這支手機的音量</h2>
-      <p class="tiny">同一個場地時，只開主持人那支手機就好。遠端時每個人都打開。</p>
-      <label class="vol">
-        <span>語音</span>
-        <input v-model.number="audio.voice" type="range" min="0" max="100" step="5" />
-        <span class="num">{{ audio.voice }}</span>
-      </label>
-      <label class="vol">
-        <span>配樂</span>
-        <input v-model.number="audio.music" type="range" min="0" max="100" step="5" />
-        <span class="num">{{ audio.music }}</span>
-      </label>
-      <button class="btn" @click="audioOpen = false">完成</button>
-    </div>
-  </div>
-
   <div v-if="confirmEnd" class="scrim" @click.self="confirmEnd = false">
     <div class="sheet">
       <h2>結束這一局？</h2>
@@ -722,23 +678,5 @@ function detonate(take: number | null) {
 .sheet h2 {
   margin-bottom: 10px;
   font-size: 21px;
-}
-
-.vol {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 14px 0;
-}
-
-.vol input {
-  flex: 1;
-  accent-color: var(--gold);
-}
-
-.num {
-  width: 3ch;
-  font-family: var(--mono);
-  text-align: right;
 }
 </style>

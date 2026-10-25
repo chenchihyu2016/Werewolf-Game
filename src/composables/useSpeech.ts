@@ -94,9 +94,21 @@ function pump() {
     u.onend = u.onerror = () => {
       if (current === u) finish()
     }
+    let started = false
+    u.onstart = () => (started = true)
     current = u
 
-    watchdog = setTimeout(() => finish(), 2000 + text.length * 320)
+    watchdog = setTimeout(
+      () => {
+        if (!started) {
+          current = null
+          cancelledAt = Date.now()
+          window.speechSynthesis.cancel()
+        }
+        finish()
+      },
+      2000 + text.length * 320,
+    )
     window.speechSynthesis.speak(u)
   } catch {
     finish()
@@ -111,11 +123,17 @@ export function unlockSpeech(): void {
     // iOS Safari never fires onend for a whitespace-only or volume-0 utterance, and the
     // unfinished utterance wedges the native queue — every later speak() goes silent.
     // A real character at barely-audible volume and high rate unlocks without being heard.
-    window.speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance('.')
     u.volume = 0.01
     u.rate = 10
+    let started = false
+    u.onstart = () => (started = true)
     window.speechSynthesis.speak(u)
+    setTimeout(() => {
+      if (started) return
+      cancelledAt = Date.now()
+      window.speechSynthesis.cancel()
+    }, 3000)
     refreshVoices()
     if (!voicesHooked) {
       voicesHooked = true

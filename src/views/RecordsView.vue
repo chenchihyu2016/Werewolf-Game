@@ -10,12 +10,14 @@ function clearAll() {
   records.clear()
   confirming.value = false
 }
+
+const backTo = (window.history.state?.back as string | undefined) ?? '/'
 </script>
 
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" to="/">← 回遊戲</RouterLink>
+      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
       <h1>MVP 紀錄</h1>
     </header>
 

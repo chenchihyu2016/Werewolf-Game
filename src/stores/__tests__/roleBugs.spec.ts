@@ -35,6 +35,7 @@ describe('守衛', () => {
 describe('守墓人', () => {
   it('當天沒有投票時，不能拿到前幾天被投出的人', () => {
     const game = setup(['wolf', 'wolf', 'gravekeeper', 'villager', 'villager', 'villager'])
+    game.setOption('winMode', 'all')
     toDawn(game)
     game.chooseVote(4)
     game.castVote()
@@ -161,5 +162,18 @@ describe('設定保存', () => {
     expect(reloaded.options.musicVolume).toBe(20)
     expect(reloaded.names[0]).toBe('小明')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('提前結束', () => {
+  it('天黑前最後一位神職無法被保護時，直接結算並寫出原因', () => {
+    const game = setup(['wolf', 'wolf', 'seer', 'villager', 'villager', 'villager'])
+    toDawn(game)
+    game.chooseVote(4)
+    game.castVote()
+    game.endDusk()
+    expect(game.phase).toBe('result')
+    expect(game.winner).toBe('wolf')
+    expect(game.winReasonText).toContain('提前結束')
   })
 })

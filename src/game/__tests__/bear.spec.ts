@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dawnScript } from '../lines'
+import { dawnLine, dawnScript } from '../lines'
 import { bearGrowls } from '../bear'
 import { kill, mk, opts } from './helpers'
 
@@ -43,5 +43,13 @@ describe('dawnScript', () => {
     )
     expect(dawnScript(['P1'], false)).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。熊人沒有咆哮。')
     expect(dawnScript(['P1'])).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。')
+  })
+})
+
+describe('dawnLine', () => {
+  it('天亮前先請最後一個夜晚角色閉眼', () => {
+    expect(dawnLine(['open', 'wolf', 'seer', 'dawn'], [])).toBe(
+      '預言家請閉眼。 天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。',
+    )
   })
 })

@@ -41,12 +41,14 @@ const winText = computed(() =>
     ? '屠邊：狼人殺光所有「神職」或殺光所有「平民」就獲勝；好人把狼人全部票出就獲勝。存活狼人數追平好人時，也算狼人獲勝。'
     : '屠城：狼人要殺光所有好人才獲勝；好人把狼人全部票出就獲勝。存活狼人數追平好人時，也算狼人獲勝。',
 )
+
+const backTo = (window.history.state?.back as string | undefined) ?? '/'
 </script>
 
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" to="/">← 回遊戲</RouterLink>
+      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
       <h1>角色與規則</h1>
       <p class="muted">給第一次玩的人：你只要記住自己那一行就夠了。</p>
     </header>

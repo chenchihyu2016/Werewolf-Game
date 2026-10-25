@@ -35,3 +35,13 @@ export function dawnScript(deadNames: string[], bearGrowl: boolean | null = null
   if (bearGrowl === null) return deaths
   return `${deaths}${bearGrowl ? '熊人咆哮了。' : '熊人沒有咆哮。'}`
 }
+
+export function dawnLine(
+  steps: NightStepId[],
+  deadNames: string[],
+  bearGrowl: boolean | null = null,
+): string {
+  const close = STEP_CLOSE[steps[steps.length - 2]]
+  const line = dawnScript(deadNames, bearGrowl)
+  return close ? `${close} ${line}` : line
+}

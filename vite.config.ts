@@ -5,7 +5,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 export default defineConfig({
   plugins: [vue(), vueDevTools({ launchEditor: 'code' })],
   test: {
-    include: ['src/**/*.spec.ts'],
+    include: ['{src,worker}/**/*.spec.ts'],
     environment: 'node',
   },
 })

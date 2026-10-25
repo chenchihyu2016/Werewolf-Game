@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGameStore } from '../../stores/game'
-import { ROLES } from '../../game/roles'
+import { ROLES, canDetonate } from '../../game/roles'
 import { useSpeech } from '../../composables/useSpeech'
 import { useTimer } from '../../composables/useTimer'
 import BottomBar from '../../components/BottomBar.vue'
@@ -86,6 +86,10 @@ function chooseDetonator(id: number) {
   const p = game.byId(id)
   if (!p || ROLES[p.role].team !== 'wolf') {
     sheetError.value = `${game.nameOf(id)} 不是狼人，無法自爆。`
+    return
+  }
+  if (!canDetonate(p)) {
+    sheetError.value = '隱狼不能自爆。'
     return
   }
   sheetError.value = ''

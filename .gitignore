@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 
 requests.md
+.wrangler

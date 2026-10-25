@@ -13,7 +13,7 @@ const records = useRecordsStore()
 const title = computed(() => {
   if (game.winner === 'good') return '好人陣營獲勝'
   if (game.winner === 'wolf') return '狼人陣營獲勝'
-  return '情侶第三方獲勝'
+  return '情侶與丘比特獲勝'
 })
 
 const teamColor = (role: keyof typeof ROLES) => {
@@ -41,6 +41,7 @@ function saveAndNext() {
   <section class="result-panel">
     <p class="eyebrow">第 {{ game.round }} 局結束</p>
     <p class="big" :class="game.winner === 'good' ? 'good' : 'wolf'">{{ title }}</p>
+    <p v-if="game.winReasonText" class="muted reason">{{ game.winReasonText }}</p>
   </section>
 
   <section class="card spaced">

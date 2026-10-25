@@ -51,6 +51,8 @@ export interface GameOptions {
   musicVolume: number
   nightSound: NightSound
   godMinSeconds: number
+  nightSeconds: number
+  voteSeconds: number
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -68,4 +70,6 @@ export const DEFAULT_OPTIONS: GameOptions = {
   musicVolume: 50,
   nightSound: 'howl',
   godMinSeconds: 15,
+  nightSeconds: 0,
+  voteSeconds: 0,
 }

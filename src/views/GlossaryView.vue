@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { GLOSSARY } from '../game/glossary'
+
+const backTo = (window.history.state?.back as string | undefined) ?? '/'
 </script>
 
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" to="/">← 回遊戲</RouterLink>
+      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
       <h1>專有名詞速查</h1>
       <p class="muted">
         聽到聽不懂的詞就翻這一頁。各地打法用語略有差異，這裡採台灣線下場最常聽到的說法。

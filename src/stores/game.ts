@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { GameOptions, Player, RoleKey, Winner } from '../game/types'
 import { DEFAULT_OPTIONS } from '../game/types'
 import { BOARDS, countsTotal } from '../game/presets'
-import { ROLES } from '../game/roles'
+import { ROLES, canDetonate } from '../game/roles'
 import { buildNightSteps, type NightStepId } from '../game/nightFlow'
 import {
   emptyNightActions,
@@ -12,9 +12,10 @@ import {
   type NightActions,
 } from '../game/resolve'
 import { applyDeaths } from '../game/deaths'
-import { checkWin } from '../game/win'
+import { checkWin, forcedNightWin, winReason } from '../game/win'
 import { bearGrowls } from '../game/bear'
-import { dawnScript, nightScript } from '../game/lines'
+import { dawnLine as dawnLineOf, nightScript } from '../game/lines'
+import { speechAnchor as anchorSpeech, speechOrder as orderSpeech } from '../game/speech'
 
 const SESSION_KEY = 'werewolf-judge:session'
 
@@ -69,6 +70,7 @@ export const useGameStore = defineStore('game', () => {
   const duskLine = ref('')
 
   const winner = ref<Winner>(null)
+  const winReasonText = ref('')
   const mvpPick = ref<number | null>(null)
   const mvpTag = ref<string | null>(null)
 
@@ -109,6 +111,7 @@ export const useGameStore = defineStore('game', () => {
       lastVotedOut: lastVotedOut.value,
       duskLine: duskLine.value,
       winner: winner.value,
+      winReasonText: winReasonText.value,
       mvpPick: mvpPick.value,
       mvpTag: mvpTag.value,
     }
@@ -149,6 +152,7 @@ export const useGameStore = defineStore('game', () => {
     lastVotedOut.value = s.lastVotedOut ?? null
     duskLine.value = s.duskLine ?? ''
     winner.value = s.winner
+    winReasonText.value = s.winReasonText ?? ''
     mvpPick.value = s.mvpPick
     mvpTag.value = s.mvpTag
   }
@@ -189,12 +193,7 @@ export const useGameStore = defineStore('game', () => {
   const canUndo = computed(() => history.value.length > 0)
 
   const alivePlayers = computed(() => players.value.filter((p) => p.alive))
-  const speechOrder = computed(() => {
-    const i = alivePlayers.value.findIndex((p) => p.seat > speechAnchor.value)
-    return i <= 0
-      ? alivePlayers.value
-      : [...alivePlayers.value.slice(i), ...alivePlayers.value.slice(0, i)]
-  })
+  const speechOrder = computed(() => orderSpeech(players.value, speechAnchor.value))
   const boardsForCount = computed(() => BOARDS[playerCount.value] ?? [])
   const total = computed(() => countsTotal(counts.value))
   const boardValid = computed(() => total.value === playerCount.value)
@@ -266,6 +265,7 @@ export const useGameStore = defineStore('game', () => {
     night.value = 0
     dealIndex.value = 0
     winner.value = null
+    winReasonText.value = ''
     mvpPick.value = null
     mvpTag.value = null
     history.value = []
@@ -283,6 +283,16 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function beginNight() {
+    const forced =
+      night.value > 0 &&
+      forcedNightWin(players.value, options.value, lovers.value, witchStock.value, night.value + 1)
+    if (forced) {
+      winner.value = 'wolf'
+      winReasonText.value = forced
+      phase.value = 'result'
+      persist()
+      return
+    }
     night.value += 1
     nightActions.value = emptyNightActions()
     nightSteps.value = buildNightSteps(players.value, options.value, night.value)
@@ -335,10 +345,7 @@ export const useGameStore = defineStore('game', () => {
     idiotRevealedToday.value = outcome.idiotRevealed
     pendingHunters.value = outcome.pending.map((a) => a.playerId)
     hunterFromVote.value = false
-    const alive = alivePlayers.value
-    speechAnchor.value = outcome.died.length
-      ? Math.max(...outcome.died.map((d) => byId(d.id)?.seat ?? 0))
-      : (alive[Math.floor(Math.random() * alive.length)]?.seat ?? 1) - 1
+    speechAnchor.value = anchorSpeech(players.value, outcome.died, Math.random())
 
     const bear = players.value.find((p) => p.role === 'bear')
     bearGrowl.value = bear ? bearGrowls(players.value, bear.id, options.value) : null
@@ -352,7 +359,8 @@ export const useGameStore = defineStore('game', () => {
   }
 
   const dawnLine = computed(() =>
-    dawnScript(
+    dawnLineOf(
+      nightSteps.value,
       dayDeaths.value.map((d) => nameOf(d.id)),
       bearGrowl.value,
     ),
@@ -362,6 +370,7 @@ export const useGameStore = defineStore('game', () => {
     const w = checkWin(players.value, options.value, lovers.value)
     if (w) {
       winner.value = w
+      winReasonText.value = winReason(players.value, options.value, w)
       phase.value = 'result'
       persist()
       return true
@@ -478,7 +487,7 @@ export const useGameStore = defineStore('game', () => {
 
   function detonate(selfId: number, takeId: number | null): number[] {
     const self = byId(selfId)
-    if (!self || ROLES[self.role].team !== 'wolf') return []
+    if (!self || !canDetonate(self)) return []
     snapshot()
     const seeds = [{ id: selfId, cause: 'whiteWolfKing' as const }]
     if (self.role === 'whiteWolfKing' && takeId !== null) {
@@ -545,6 +554,7 @@ export const useGameStore = defineStore('game', () => {
     pendingHunters.value = []
     bearGrowl.value = null
     winner.value = null
+    winReasonText.value = ''
     mvpPick.value = null
     mvpTag.value = null
     lovers.value = null
@@ -610,6 +620,7 @@ export const useGameStore = defineStore('game', () => {
     duskLine,
     dawnLine,
     winner,
+    winReasonText,
     mvpPick,
     mvpTag,
     startGame,

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { Player } from '../game/types'
 
+type GridPlayer = Pick<Player, 'id' | 'seat' | 'name' | 'alive'>
+
 const props = defineProps<{
-  players: Player[]
+  players: GridPlayer[]
   selected?: number | null
   selectedIds?: number[]
   disabledIds?: number[]

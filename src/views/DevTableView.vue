@@ -1,0 +1,150 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { MAX_PLAYERS, MIN_PLAYERS } from '../game/presets'
+import { createRoom } from '../composables/useRoom'
+
+const count = ref(8)
+const code = ref('')
+const error = ref('')
+const seated = ref(0)
+const bots = ref<boolean[]>([])
+const zoom = ref(0.6)
+
+async function newRoom() {
+  error.value = ''
+  code.value = ''
+  seated.value = 0
+  bots.value = Array.from({ length: count.value }, () => false)
+  try {
+    code.value = await createRoom()
+  } catch (e) {
+    error.value = `建立房間失敗：${(e as Error).message}。請確認已執行 yarn dev:server。`
+  }
+}
+
+const frameSrc = (i: number) =>
+  `${location.pathname}#/room/${code.value}?as=${i}&name=P${i}${bots.value[i - 1] ? '&bot=1' : ''}`
+
+function setAllBots(on: boolean) {
+  bots.value = bots.value.map(() => on)
+}
+
+function onMessage(e: MessageEvent) {
+  if (e.origin === location.origin && e.data?.t === 'seated') {
+    seated.value = Math.max(seated.value, Number(e.data.slot))
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('message', onMessage)
+  void newRoom()
+})
+onBeforeUnmount(() => window.removeEventListener('message', onMessage))
+</script>
+
+<template>
+  <div class="table">
+    <header class="controls">
+      <b>上帝視角</b>
+      <span v-if="code" class="code">房號 {{ code }}</span>
+      <label>
+        人數
+        <select v-model.number="count">
+          <option v-for="n in MAX_PLAYERS - MIN_PLAYERS + 1" :key="n" :value="MIN_PLAYERS + n - 1">
+            {{ MIN_PLAYERS + n - 1 }}
+          </option>
+        </select>
+      </label>
+      <button class="icon" @click="newRoom()">開新房間</button>
+      <button class="icon" @click="setAllBots(true)">全部自動</button>
+      <button class="icon" @click="setAllBots(false)">全部手動</button>
+      <label>
+        縮放
+        <input v-model.number="zoom" type="range" min="0.35" max="1" step="0.05" />
+      </label>
+      <span v-if="error" class="err">{{ error }}</span>
+    </header>
+
+    <div v-if="code" class="grid" :style="{ '--zoom': zoom }">
+      <template v-for="i in bots.length" :key="i">
+        <section v-if="i <= seated + 1" class="cell">
+          <div class="cell-head">
+            <span>P{{ i }}</span>
+            <label>
+              <input v-model="bots[i - 1]" type="checkbox" />
+              自動
+            </label>
+          </div>
+          <iframe :src="frameSrc(i)" :title="`玩家 P${i}`" />
+        </section>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.table {
+  padding: 12px;
+}
+
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 0;
+  background: var(--ground);
+  font-size: 13px;
+}
+
+.controls select {
+  margin-left: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.code {
+  color: var(--gold);
+  font-family: var(--mono);
+}
+
+.icon {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.err {
+  color: var(--blood);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(390px * var(--zoom)));
+  gap: 12px;
+}
+
+.cell-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.cell iframe {
+  width: 390px;
+  height: 760px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ground);
+  zoom: var(--zoom);
+}
+</style>

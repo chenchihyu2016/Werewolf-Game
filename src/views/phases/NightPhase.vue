@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch } from 'vue'
 import { useGameStore } from '../../stores/game'
-import { ROLES } from '../../game/roles'
+import { ROLES, seerSeesWolf } from '../../game/roles'
 import type { NightStepId } from '../../game/nightFlow'
 import { useSpeech } from '../../composables/useSpeech'
 import { useHowl } from '../../composables/useHowl'
@@ -53,9 +53,7 @@ const poisonBlockedByAntidote = computed(
 
 const seerTarget = computed(() => game.byId(game.nightActions.seerTarget))
 const seerShowsWolf = computed(() =>
-  seerTarget.value
-    ? ROLES[seerTarget.value.role].team === 'wolf' && seerTarget.value.role !== 'hiddenWolf'
-    : false,
+  seerTarget.value ? seerSeesWolf(game.players, seerTarget.value) : false,
 )
 const seerCandidates = computed(() => alive.value.filter((p) => p.role !== 'seer'))
 

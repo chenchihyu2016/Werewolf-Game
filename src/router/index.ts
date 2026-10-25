@@ -14,6 +14,7 @@ export const router = createRouter({
     { path: '/rulings', name: 'rulings', component: () => import('../views/RulingsView.vue') },
     { path: '/room/:code', name: 'room', component: () => import('../views/RoomView.vue') },
     { path: '/dev/table', name: 'dev-table', component: () => import('../views/DevTableView.vue') },
+    { path: '/dev/tts', name: 'dev-tts', component: () => import('../views/DevTtsView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

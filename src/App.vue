@@ -32,7 +32,7 @@ onMounted(() => {
   game.restore()
   void preloadNightSounds()
   window.addEventListener(
-    'pointerdown',
+    'click',
     () => {
       unlockSpeech()
       unlockHowl()

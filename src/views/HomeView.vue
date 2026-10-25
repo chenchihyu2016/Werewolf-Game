@@ -16,7 +16,9 @@ async function newRoom() {
   try {
     await router.push(`/room/${await createRoom()}`)
   } catch (e) {
-    error.value = `無法建立房間：${(e as Error).message}`
+    error.value = `無法建立房間：${(e as Error).message}${
+      import.meta.env.DEV ? '。本機開發時，請在另一個終端機執行 yarn dev:server。' : ''
+    }`
   } finally {
     creating.value = false
   }

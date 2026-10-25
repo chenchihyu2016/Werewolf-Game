@@ -13,7 +13,7 @@ const records = useRecordsStore()
 const title = computed(() => {
   if (game.winner === 'good') return '好人陣營獲勝'
   if (game.winner === 'wolf') return '狼人陣營獲勝'
-  return '情侶與丘比特獲勝'
+  return '第三方獲勝'
 })
 
 const teamColor = (role: keyof typeof ROLES) => {
@@ -62,6 +62,7 @@ function saveAndNext() {
   <div class="btn-row spaced">
     <RouterLink class="btn ghost" to="/records">查看紀錄</RouterLink>
     <RouterLink class="btn ghost" to="/rules">規則說明</RouterLink>
+    <RouterLink class="btn ghost" to="/rulings">特殊規則</RouterLink>
   </div>
 
   <BottomBar>

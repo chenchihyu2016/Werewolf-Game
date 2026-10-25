@@ -71,9 +71,10 @@ function joinRoom() {
 
       <div class="btn-row">
         <RouterLink class="btn ghost" to="/rules">角色與規則</RouterLink>
-        <RouterLink class="btn ghost" to="/glossary">專有名詞</RouterLink>
+        <RouterLink class="btn ghost" to="/rulings">特殊規則</RouterLink>
       </div>
       <div class="btn-row">
+        <RouterLink class="btn ghost" to="/glossary">專有名詞</RouterLink>
         <RouterLink class="btn ghost" to="/records">MVP 紀錄</RouterLink>
         <RouterLink class="btn ghost" to="/thanks">感謝誌</RouterLink>
       </div>

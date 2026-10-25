@@ -227,7 +227,7 @@ const speechMs = (g: GameState) =>
 function finish(g: GameState, w: Winner, reason: string, now: number) {
   g.winner = w
   g.winReason = reason
-  const side = w === 'good' ? '好人陣營' : w === 'wolf' ? '狼人陣營' : '情侶與丘比特'
+  const side = w === 'good' ? '好人陣營' : w === 'wolf' ? '狼人陣營' : '第三方'
   g.log.push(`遊戲結束，${side}獲勝。${reason}`)
   enter(g, { k: 'result' }, now, null)
 }

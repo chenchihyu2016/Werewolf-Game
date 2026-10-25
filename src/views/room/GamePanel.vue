@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ROLES } from '../../game/roles'
 import type { RoleKey } from '../../game/types'
 import type { ClientMessage, RoomView } from '../../../worker/src/lobby'
@@ -418,11 +419,7 @@ function detonate(take: number | null) {
     <section v-else-if="g.stage.k === 'result'" class="result-panel">
       <p class="big" :class="g.winner === 'good' ? 'good' : 'wolf'">
         {{
-          g.winner === 'good'
-            ? '好人陣營獲勝'
-            : g.winner === 'wolf'
-              ? '狼人陣營獲勝'
-              : '情侶與丘比特獲勝'
+          g.winner === 'good' ? '好人陣營獲勝' : g.winner === 'wolf' ? '狼人陣營獲勝' : '第三方獲勝'
         }}
       </p>
       <p class="muted reason">{{ g.winReason }}</p>
@@ -431,6 +428,7 @@ function detonate(take: number | null) {
         <span class="nm" :class="{ dead: !x.alive }">{{ x.name }}</span>
         <span v-if="x.role" :style="{ color: roleColor(x.role) }">{{ ROLES[x.role].name }}</span>
       </div>
+      <RouterLink class="btn ghost spaced" to="/rulings">特殊規則</RouterLink>
     </section>
 
     <div v-if="g.events.detonate || g.events.duel" class="btn-row">

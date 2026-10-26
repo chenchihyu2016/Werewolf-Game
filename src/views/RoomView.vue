@@ -101,6 +101,10 @@ function dragOver(e: PointerEvent) {
   dragFrom.value = to
 }
 
+function rename(e: Event) {
+  send({ t: 'rename', name: (e.target as HTMLInputElement).value })
+}
+
 function endDrag() {
   if (dragFrom.value === null) return
   dragFrom.value = null
@@ -170,7 +174,16 @@ function endDrag() {
         >
           <span class="no">{{ i + 1 }}</span>
           <span class="nm">
-            {{ s.name }}
+            <input
+              v-if="s.id === view.you"
+              class="rename"
+              type="text"
+              :value="s.name"
+              :maxlength="NAME_MAX"
+              aria-label="你的名字"
+              @change="rename"
+            />
+            <template v-else>{{ s.name }}</template>
             <span v-if="s.id === view.you" class="tag">你</span>
             <span v-if="s.id === view.hostId" class="tag host">主持</span>
           </span>
@@ -356,6 +369,18 @@ function endDrag() {
   background: transparent;
   color: var(--faint);
   font-size: 18px;
+}
+
+.rename {
+  width: 11em;
+  max-width: 60%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;
 }
 
 .pass {

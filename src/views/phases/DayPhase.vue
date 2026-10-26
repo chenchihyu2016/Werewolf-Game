@@ -47,7 +47,7 @@ function startSpeech() {
   if (!speaker.value) return
   if (game.options.speechMode === 'countdown') timer.start(game.options.speechSeconds, 'countdown')
   else timer.start(0, 'stopwatch')
-  sayNow(`${speaker.value.name} 請發言。`, game.options.voiceVolume > 0)
+  sayNow(`${game.nameOf(speaker.value.id)} 請發言。`, game.options.voiceVolume > 0)
 }
 
 // Chain deaths (lovers, the charmed) are named without a cause: saying 殉情 would expose the link
@@ -99,7 +99,7 @@ function chooseDetonator(id: number) {
   } else {
     eventSheet.value = 'none'
     const died = game.detonate(id, null)
-    announce(`${p.name} 自爆。${alsoOut(died, [id])}`, true)
+    announce(`${game.nameOf(p.id)} 自爆。${alsoOut(died, [id])}`, true)
   }
 }
 
@@ -145,8 +145,8 @@ function confirmDuel(targetId: number) {
   const also = alsoOut(died, [targetIsWolf ? target.id : knight.id])
   announce(
     targetIsWolf
-      ? `騎士決鬥成功，${target.name} 是狼人，出局。騎士 ${knight.name} 留在場上。${also}`
-      : `騎士決鬥失敗，${target.name} 是好人。騎士 ${knight.name} 出局。${also}`,
+      ? `騎士決鬥成功，${game.nameOf(target.id)} 是狼人，出局。騎士 ${game.nameOf(knight.id)} 留在場上。${also}`
+      : `騎士決鬥失敗，${game.nameOf(target.id)} 是好人。騎士 ${game.nameOf(knight.id)} 出局。${also}`,
     true,
   )
 }

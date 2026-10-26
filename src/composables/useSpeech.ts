@@ -147,7 +147,7 @@ export function useSpeech() {
     if (!text) return
     lastLine.value = text
     if (!supported || !enabled) return
-    queue.push(text)
+    queue.push(text.replaceAll('號玩家 - ', '號玩家，'))
     pump()
   }
 

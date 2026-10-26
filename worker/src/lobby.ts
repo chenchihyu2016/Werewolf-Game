@@ -51,6 +51,7 @@ export interface RoomView {
 export type ClientMessage =
   | { t: 'join'; name: string }
   | { t: 'rejoin'; token: string }
+  | { t: 'rename'; name: string }
   | { t: 'seat'; order: number[] }
   | { t: 'kick'; id: number }
   | { t: 'host'; id: number }
@@ -110,6 +111,14 @@ export function join(state: RoomState, rawName: string, token: string): Seat | s
 
 export function rejoin(state: RoomState, token: string): Seat | null {
   return state.seats.find((s) => s.token === token) ?? null
+}
+
+export function rename(state: RoomState, id: number, rawName: string): string | null {
+  if (state.game) return '遊戲開始後不能改名。'
+  const seat = state.seats.find((s) => s.id === id)
+  if (!seat) return '找不到你的座位。'
+  seat.name = rawName.trim().slice(0, NAME_MAX) || `玩家${id}`
+  return null
 }
 
 export function hostOf(state: RoomState, online: Set<number>): number | null {
@@ -184,6 +193,8 @@ export function handle(
   const denied = (label: string) =>
     hostOf(state, online) === you ? null : `只有主持人可以${label}。`
   switch (msg.t) {
+    case 'rename':
+      return rename(state, you, String(msg.name ?? ''))
     case 'seat':
       return denied('調整座位') ?? reorder(state, msg.order)
     case 'kick':

@@ -1,6 +1,8 @@
 import type { Player } from './types'
 import type { DeathSeed } from './resolve'
 
+export const seatName = (p: Pick<Player, 'seat' | 'name'>) => `${p.seat}號玩家 - ${p.name}`
+
 export function speechAnchor(players: Player[], died: DeathSeed[], rand: number): number {
   const alive = players.filter((p) => p.alive)
   if (died.length) {

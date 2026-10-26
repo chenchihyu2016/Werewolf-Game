@@ -1,5 +1,6 @@
 import type { GameOptions, Player, Winner } from './types'
 import { isGod, isPlainVillager, isWolf } from './roles'
+import { seatName } from './speech'
 
 type Faction = 'wolf' | 'good' | 'third'
 
@@ -99,7 +100,7 @@ export function forcedNightWin(
     if (last.role === 'hunter') continue
     const selfBlocked = last.id === witch?.id && opts.witchSelfSaveFirstNightOnly && nextNight > 1
     if (witch && witchStock.antidote && !selfBlocked) continue
-    return `最後一位${side.label} ${last.name} 今晚無法被保護，狼人必定得手，提前結束。`
+    return `最後一位${side.label} ${seatName(last)} 今晚無法被保護，狼人必定得手，提前結束。`
   }
   return null
 }

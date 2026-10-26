@@ -15,7 +15,7 @@ import { applyDeaths } from '../game/deaths'
 import { checkWin, forcedNightWin, winReason } from '../game/win'
 import { bearGrowls } from '../game/bear'
 import { dawnLine as dawnLineOf, nightScript } from '../game/lines'
-import { speechAnchor as anchorSpeech, speechOrder as orderSpeech } from '../game/speech'
+import { seatName, speechAnchor as anchorSpeech, speechOrder as orderSpeech } from '../game/speech'
 
 const SESSION_KEY = 'werewolf-judge:session'
 
@@ -201,7 +201,10 @@ export const useGameStore = defineStore('game', () => {
   const currentScript = computed(() => nightScript(nightSteps.value, nightStepIndex.value))
   const byId = (id: number | null) =>
     id === null ? null : (players.value.find((p) => p.id === id) ?? null)
-  const nameOf = (id: number | null) => byId(id)?.name ?? '—'
+  const nameOf = (id: number | null) => {
+    const p = byId(id)
+    return p ? seatName(p) : '—'
+  }
   const roleExists = (role: RoleKey) => players.value.some((p) => p.role === role)
   const roleAlive = (role: RoleKey) => players.value.some((p) => p.role === role && p.alive)
   const stepIsHollow = (role: RoleKey) => roleExists(role) && !roleAlive(role)

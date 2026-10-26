@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PLAYERS } from '../../../src/game/presets'
-import { hostOf, join, kick, newRoom, rejoin, reorder, transfer, type Seat } from '../lobby'
+import { hostOf, join, kick, newRoom, rejoin, rename, reorder, transfer, type Seat } from '../lobby'
 
 function room(n: number) {
   const state = newRoom('ABCD')
@@ -23,6 +23,16 @@ describe('加入房間', () => {
 
   it('人數已滿時不能加入', () => {
     expect(typeof join(room(MAX_PLAYERS), 'X', 'x')).toBe('string')
+  })
+
+  it('加入後可以改名，空白改回預設名字，開局後不能改', () => {
+    const state = room(2)
+    expect(rename(state, 2, '  小明  ')).toBe(null)
+    expect(state.seats[1].name).toBe('小明')
+    rename(state, 2, ' ')
+    expect(state.seats[1].name).toBe('玩家2')
+    state.game = {} as never
+    expect(typeof rename(state, 2, 'X')).toBe('string')
   })
 
   it('用 token 可以回到原座位', () => {

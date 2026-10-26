@@ -12,7 +12,7 @@ import { applyDeaths } from '../../src/game/deaths'
 import { checkWin, forcedNightWin, winReason } from '../../src/game/win'
 import { bearGrowls } from '../../src/game/bear'
 import { dawnLine, nightScript } from '../../src/game/lines'
-import { speechAnchor, speechOrder } from '../../src/game/speech'
+import { seatName, speechAnchor, speechOrder } from '../../src/game/speech'
 
 export const OPEN_MS = 5000
 export const ANNOUNCE_MS = 7000
@@ -105,7 +105,10 @@ export function shuffle<T>(input: T[], rng: Rng): T[] {
 
 const byId = (g: GameState, id: number | null) =>
   id === null ? undefined : g.players.find((p) => p.id === id)
-const nameOf = (g: GameState, id: number | null) => byId(g, id)?.name ?? '—'
+const nameOf = (g: GameState, id: number | null) => {
+  const p = byId(g, id)
+  return p ? seatName(p) : '—'
+}
 const alive = (g: GameState) => g.players.filter((p) => p.alive)
 const isAliveId = (g: GameState, id: unknown) =>
   typeof id === 'number' && !!g.players.find((p) => p.id === id && p.alive)
@@ -599,8 +602,8 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
       const outcome = kill(g, seeds)
       g.log.push(
         take === null
-          ? `${me.name} 自爆。${alsoOut(g, outcome.died, [you])}`
-          : `${me.name} 自爆，帶走了 ${nameOf(g, take)}。${alsoOut(g, outcome.died, [you, take])}`,
+          ? `${seatName(me)} 自爆。${alsoOut(g, outcome.died, [you])}`
+          : `${seatName(me)} 自爆，帶走了 ${nameOf(g, take)}。${alsoOut(g, outcome.died, [you, take])}`,
       )
       proceed(g, now)
       break
@@ -621,8 +624,8 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
       const outcome = kill(g, [{ id: loser, cause: 'knight' }])
       g.log.push(
         wolf
-          ? `騎士決鬥成功，${target.name} 是狼人，出局。${alsoOut(g, outcome.died, [loser])}`
-          : `騎士決鬥失敗，${target.name} 是好人，騎士 ${me.name} 出局。${alsoOut(g, outcome.died, [loser])}`,
+          ? `騎士決鬥成功，${seatName(target)} 是狼人，出局。${alsoOut(g, outcome.died, [loser])}`
+          : `騎士決鬥失敗，${seatName(target)} 是好人，騎士 ${seatName(me)} 出局。${alsoOut(g, outcome.died, [loser])}`,
       )
       proceed(g, now)
       break

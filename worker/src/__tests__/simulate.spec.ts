@@ -117,7 +117,7 @@ export function simulate(boardId: string, count: number, seed: number): Outcome 
   else if (!g.winReason) problems.push('結束時沒有原因')
   else if (
     checkWin(g.players, g.options, g.lovers) !== g.winner &&
-    !g.winReason.includes('提前結束')
+    !JSON.stringify(g.winReason).includes('win.forced')
   ) {
     problems.push('勝負與規則判斷不一致')
   }

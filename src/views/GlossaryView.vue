@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { GLOSSARY } from '../game/glossary'
+import { glossary } from '../game/glossary'
 
 const backTo = (window.history.state?.back as string | undefined) ?? '/'
 </script>
@@ -8,14 +8,12 @@ const backTo = (window.history.state?.back as string | undefined) ?? '/'
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
-      <h1>專有名詞速查</h1>
-      <p class="muted">
-        聽到聽不懂的詞就翻這一頁。各地打法用語略有差異，這裡採台灣線下場最常聽到的說法。
-      </p>
+      <RouterLink class="back" :to="backTo">{{ $t('nav.back') }}</RouterLink>
+      <h1>{{ $t('glossaryPage.title') }}</h1>
+      <p class="muted">{{ $t('glossaryPage.intro') }}</p>
     </header>
 
-    <section v-for="group in GLOSSARY" :key="group.label" class="card spaced">
+    <section v-for="group in glossary()" :key="group.label" class="card spaced">
       <p class="eyebrow">{{ group.label }}</p>
       <p class="tiny group-note">{{ group.note }}</p>
       <dl>

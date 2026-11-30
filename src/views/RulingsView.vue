@@ -1,37 +1,41 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { RULINGS } from '../game/rulings'
+import { rulings } from '../game/rulings'
 
 const backTo = (window.history.state?.back as string | undefined) ?? '/'
 const query = ref('')
 
 const groups = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return RULINGS
-  return RULINGS.map((g) => ({
-    ...g,
-    items: g.items.filter((r) => `${g.label}${r.title}${r.body}`.toLowerCase().includes(q)),
-  })).filter((g) => g.items.length > 0)
+  if (!q) return rulings()
+  return rulings()
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((r) => `${g.label}${r.title}${r.body}`.toLowerCase().includes(q)),
+    }))
+    .filter((g) => g.items.length > 0)
 })
 </script>
 
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" :to="backTo">← 上一頁</RouterLink>
-      <h1>特殊規則</h1>
-      <p class="muted">遊戲中遇到看不懂的判定就查這一頁。標示「預設」的規則可以在房間設定調整。</p>
+      <RouterLink class="back" :to="backTo">{{ $t('nav.prev') }}</RouterLink>
+      <h1>{{ $t('nav.rulings') }}</h1>
+      <p class="muted">{{ $t('rulingsPage.intro') }}</p>
       <input
         v-model="query"
         class="search"
         type="search"
-        placeholder="搜尋，例如：丘比特、遺言、平票"
-        aria-label="搜尋規則"
+        :placeholder="$t('rulingsPage.search')"
+        :aria-label="$t('rulingsPage.searchLabel')"
       />
     </header>
 
-    <p v-if="groups.length === 0" class="muted spaced">找不到符合「{{ query }}」的規則。</p>
+    <p v-if="groups.length === 0" class="muted spaced">
+      {{ $t('rulingsPage.none', { q: query }) }}
+    </p>
 
     <section v-for="group in groups" :key="group.label" class="card spaced">
       <p class="eyebrow">{{ group.label }}</p>

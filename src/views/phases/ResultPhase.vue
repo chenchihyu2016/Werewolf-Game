@@ -5,16 +5,17 @@ import { useGameStore } from '../../stores/game'
 import { useRecordsStore } from '../../stores/records'
 import { ROLES } from '../../game/roles'
 import BottomBar from '../../components/BottomBar.vue'
+import { t } from '../../i18n'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 
 const game = useGameStore()
 const records = useRecordsStore()
 
-const title = computed(() => {
-  if (game.winner === 'good') return '好人陣營獲勝'
-  if (game.winner === 'wolf') return '狼人陣營獲勝'
-  return '第三方獲勝'
-})
+const title = computed(() =>
+  t('result.wins', {
+    side: `side.${game.winner === 'good' || game.winner === 'wolf' ? game.winner : 'lovers'}`,
+  }),
+)
 
 const teamColor = (role: keyof typeof ROLES) => {
   const def = ROLES[role]
@@ -28,7 +29,7 @@ function saveAndNext() {
     records.add({
       round: game.round,
       name: mvp.name,
-      role: ROLES[mvp.role].name,
+      role: mvp.role,
       winner: game.winner,
       at: Date.now(),
     })
@@ -39,36 +40,38 @@ function saveAndNext() {
 
 <template>
   <section class="result-panel">
-    <p class="eyebrow">第 {{ game.round }} 局結束</p>
+    <p class="eyebrow">{{ $t('result.roundOver', { n: game.round }) }}</p>
     <p class="big" :class="game.winner === 'good' ? 'good' : 'wolf'">{{ title }}</p>
-    <p v-if="game.winReasonText" class="muted reason">{{ game.winReasonText }}</p>
+    <p v-if="game.winReasonText" class="muted reason">{{ $t(game.winReasonText) }}</p>
   </section>
 
   <section class="card spaced">
-    <p class="eyebrow">全員身分</p>
+    <p class="eyebrow">{{ $t('result.allRoles') }}</p>
     <div v-for="p in game.players" :key="p.id" class="line">
       <span class="seat">{{ p.seat }}</span>
       <span class="nm" :class="{ dead: !p.alive }">{{ p.name }}</span>
-      <span :style="{ color: teamColor(p.role) }">{{ ROLES[p.role].name }}</span>
+      <span :style="{ color: teamColor(p.role) }">{{ $t(`roles.${p.role}.name`) }}</span>
     </div>
   </section>
 
   <section class="card spaced">
-    <p class="eyebrow">選出本局 MVP</p>
-    <p class="muted">由大家一起喊，法官點下去就好。</p>
+    <p class="eyebrow">{{ $t('result.pickMvp') }}</p>
+    <p class="muted">{{ $t('result.pickMvpNote') }}</p>
     <PlayerGrid :players="game.players" :selected="game.mvpPick" @pick="game.setMvp" />
   </section>
 
   <div class="btn-row spaced">
-    <RouterLink class="btn ghost" to="/records">查看紀錄</RouterLink>
-    <RouterLink class="btn ghost" to="/rules">規則說明</RouterLink>
-    <RouterLink class="btn ghost" to="/rulings">特殊規則</RouterLink>
+    <RouterLink class="btn ghost" to="/records">{{ $t('result.viewRecords') }}</RouterLink>
+    <RouterLink class="btn ghost" to="/rules">{{ $t('result.rules') }}</RouterLink>
+    <RouterLink class="btn ghost" to="/rulings">{{ $t('nav.rulings') }}</RouterLink>
   </div>
 
   <BottomBar>
-    <button class="btn ghost back" @click="game.backToSetup(false)">回設定</button>
+    <button class="btn ghost back" @click="game.backToSetup(false)">
+      {{ $t('result.backToSetup') }}
+    </button>
     <button class="btn primary" :disabled="game.mvpPick === null" @click="saveAndNext()">
-      記錄並開下一局
+      {{ $t('result.saveNext') }}
     </button>
   </BottomBar>
 </template>

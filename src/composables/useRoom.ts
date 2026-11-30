@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import {
   CLOSE_KICKED,
   CLOSE_NO_ROOM,
@@ -7,6 +7,8 @@ import {
   type ServerMessage,
 } from '../../worker/src/lobby'
 import { botMove } from '../../worker/src/bot'
+import type { Msg } from '../game/types'
+import { t } from '../i18n'
 
 export const SERVER_URL: string = import.meta.env.DEV
   ? `${location.protocol}//${location.hostname}:8787`
@@ -36,8 +38,8 @@ function writeToken(key: string, token: string | null) {
 }
 
 export function useRoom(code: string, slot: string, bot: () => boolean) {
-  const view = ref<RoomView | null>(null)
-  const error = ref('')
+  const view = shallowRef<RoomView | null>(null)
+  const error = shallowRef<Msg>('')
   const connected = ref(false)
   const gone = ref(false)
   const tokenKey = `werewolf:room:${code}${slot ? `:${slot}` : ''}`
@@ -53,7 +55,7 @@ export function useRoom(code: string, slot: string, bot: () => boolean) {
 
   function join(name: string) {
     pendingName = name
-    send({ t: 'join', name })
+    send({ t: 'join', name, fallback: t('namePrefix') })
   }
 
   function playBot() {
@@ -73,7 +75,8 @@ export function useRoom(code: string, slot: string, bot: () => boolean) {
       connected.value = true
       const token = readToken(tokenKey)
       if (token) send({ t: 'rejoin', token })
-      else if (pendingName !== null) send({ t: 'join', name: pendingName })
+      else if (pendingName !== null)
+        send({ t: 'join', name: pendingName, fallback: t('namePrefix') })
     }
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data) as ServerMessage

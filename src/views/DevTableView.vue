@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/presets'
 import { createRoom } from '../composables/useRoom'
+import { t } from '../i18n'
 
 const count = ref(8)
 const code = ref('')
@@ -18,7 +19,7 @@ async function newRoom() {
   try {
     code.value = await createRoom()
   } catch (e) {
-    error.value = `建立房間失敗：${(e as Error).message}。請確認已執行 yarn dev:server。`
+    error.value = t('dev.table.createFailed', { reason: t((e as Error).message) })
   }
 }
 
@@ -45,21 +46,21 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 <template>
   <div class="table">
     <header class="controls">
-      <b>上帝視角</b>
-      <span v-if="code" class="code">房號 {{ code }}</span>
+      <b>{{ $t('dev.table.title') }}</b>
+      <span v-if="code" class="code">{{ $t('dev.table.code', { code }) }}</span>
       <label>
-        人數
+        {{ $t('dev.table.players') }}
         <select v-model.number="count">
           <option v-for="n in MAX_PLAYERS - MIN_PLAYERS + 1" :key="n" :value="MIN_PLAYERS + n - 1">
             {{ MIN_PLAYERS + n - 1 }}
           </option>
         </select>
       </label>
-      <button class="icon" @click="newRoom()">開新房間</button>
-      <button class="icon" @click="setAllBots(true)">全部自動</button>
-      <button class="icon" @click="setAllBots(false)">全部手動</button>
+      <button class="icon" @click="newRoom()">{{ $t('dev.table.newRoom') }}</button>
+      <button class="icon" @click="setAllBots(true)">{{ $t('dev.table.allAuto') }}</button>
+      <button class="icon" @click="setAllBots(false)">{{ $t('dev.table.allManual') }}</button>
       <label>
-        縮放
+        {{ $t('dev.table.zoom') }}
         <input v-model.number="zoom" type="range" min="0.35" max="1" step="0.05" />
       </label>
       <span v-if="error" class="err">{{ error }}</span>
@@ -72,10 +73,10 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
             <span>P{{ i }}</span>
             <label>
               <input v-model="bots[i - 1]" type="checkbox" />
-              自動
+              {{ $t('dev.table.auto') }}
             </label>
           </div>
-          <iframe :src="frameSrc(i)" :title="`玩家 P${i}`" />
+          <iframe :src="frameSrc(i)" :title="$t('dev.table.frame', { n: i })" />
         </section>
       </template>
     </div>

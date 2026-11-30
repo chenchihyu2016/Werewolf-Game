@@ -3,5 +3,8 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import { router } from './router'
 import './assets/tokens.css'
+import { t } from './i18n'
 
-createApp(App).use(createPinia()).use(router).mount('#app')
+const app = createApp(App)
+app.config.globalProperties.$t = t
+app.use(createPinia()).use(router).mount('#app')

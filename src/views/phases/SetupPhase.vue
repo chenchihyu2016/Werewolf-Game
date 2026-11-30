@@ -3,18 +3,18 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useGameStore } from '../../stores/game'
 import { ROLES, ROLE_ORDER } from '../../game/roles'
-import { MAX_PLAYERS, MIN_PLAYERS, TIER_LABEL } from '../../game/presets'
+import { MAX_PLAYERS, MIN_PLAYERS } from '../../game/presets'
 import type { NightSound, RoleKey, SpeechMode } from '../../game/types'
 import BottomBar from '../../components/BottomBar.vue'
 import OptionToggle from '../../components/OptionToggle.vue'
-import { useSpeech, zhVoices } from '../../composables/useSpeech'
+import { useSpeech, voices } from '../../composables/useSpeech'
 
 const game = useGameStore()
 const showAllRoles = ref(false)
 const { sayNow } = useSpeech()
 
 function previewVoice() {
-  sayNow('天黑請閉眼。狼人請睜眼。', true)
+  sayNow(['step.open.open', 'step.open.wolf'], true)
 }
 
 const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i)
@@ -44,17 +44,8 @@ const godCount = computed(() =>
 
 const activeBoard = computed(() => game.boardsForCount.find((b) => b.id === game.boardId))
 
-const speechModes: { value: SpeechMode; label: string }[] = [
-  { value: 'none', label: '不計時' },
-  { value: 'countdown', label: '倒數' },
-  { value: 'stopwatch', label: '碼表' },
-]
-
-const nightSounds: { value: NightSound; label: string }[] = [
-  { value: 'howl', label: '狼嚎' },
-  { value: 'piano', label: '鋼琴' },
-  { value: 'snowfall', label: '雪落' },
-]
+const speechModes: SpeechMode[] = ['none', 'countdown', 'stopwatch']
+const nightSounds: NightSound[] = ['howl', 'piano', 'snowfall']
 
 const dragFrom = ref<number | null>(null)
 
@@ -77,9 +68,9 @@ function dragOver(e: PointerEvent) {
 
 const teamTag = (role: RoleKey) => {
   const def = ROLES[role]
-  if (def.team === 'wolf') return { text: '狼', color: 'var(--blood)', border: '#5a2a30' }
-  if (def.god) return { text: '神', color: 'var(--violet)', border: '#3c3468' }
-  return { text: '民', color: 'var(--faint)', border: 'var(--line)' }
+  if (def.team === 'wolf') return { text: 'tag.wolf', color: 'var(--blood)', border: '#5a2a30' }
+  if (def.god) return { text: 'tag.god', color: 'var(--violet)', border: '#3c3468' }
+  return { text: 'tag.villager', color: 'var(--faint)', border: 'var(--line)' }
 }
 </script>
 
@@ -87,12 +78,12 @@ const teamTag = (role: RoleKey) => {
   <div class="stack">
     <div class="hero">
       <div class="moon" />
-      <h1>狼人殺法官台</h1>
-      <p class="muted">語音主持・自動結算・現場一台裝置就能開局</p>
+      <h1>{{ $t('setup.title') }}</h1>
+      <p class="muted">{{ $t('setup.tagline') }}</p>
     </div>
 
     <section class="card">
-      <p class="eyebrow">一・遊戲人數</p>
+      <p class="eyebrow">{{ $t('setup.s1') }}</p>
       <div class="count-grid">
         <button
           v-for="n in counts"
@@ -107,7 +98,7 @@ const teamTag = (role: RoleKey) => {
     </section>
 
     <section class="card">
-      <p class="eyebrow">二・選擇板子</p>
+      <p class="eyebrow">{{ $t('setup.s2') }}</p>
       <div class="boards">
         <button
           v-for="b in game.boardsForCount"
@@ -116,32 +107,33 @@ const teamTag = (role: RoleKey) => {
           :class="{ sel: b.id === game.boardId }"
           @click="game.applyBoard(b.id)"
         >
-          <b>{{ b.label }}</b>
-          <span class="tier" :class="b.tier">{{ TIER_LABEL[b.tier] }}</span>
+          <b>{{ $t(`boards.${b.id}.label`) }}</b>
+          <span class="tier" :class="b.tier">{{ $t(`tier.${b.tier}`) }}</span>
         </button>
         <button class="board" :class="{ sel: game.boardId === 'custom' }" disabled>
-          <b>自訂</b>
-          <span class="tier">調整下方數量</span>
+          <b>{{ $t('setup.custom') }}</b>
+          <span class="tier">{{ $t('setup.customNote') }}</span>
         </button>
       </div>
-      <p v-if="activeBoard" class="tiny board-note">{{ activeBoard.note }}</p>
+      <p v-if="activeBoard" class="tiny board-note">{{ $t(`boards.${activeBoard.id}.note`) }}</p>
     </section>
 
     <section class="card">
       <p class="eyebrow side-head">
-        三・角色配置
+        {{ $t('setup.s3') }}
         <span class="side-count">
-          <b class="blood">狼 {{ wolfCount }}</b> ／ 神 {{ godCount }}＋民
+          <b class="blood">{{ $t('tag.wolf') }} {{ wolfCount }}</b> ／ {{ $t('tag.god') }}
+          {{ godCount }}＋{{ $t('tag.villager') }}
           {{ game.total - wolfCount - godCount }}
         </span>
       </p>
       <div v-for="role in visibleRoles" :key="role" class="roleline">
-        <span class="nm">{{ ROLES[role].name }}</span>
+        <span class="nm">{{ $t(`roles.${role}.name`) }}</span>
         <span
           class="tag"
           :style="{ color: teamTag(role).color, borderColor: teamTag(role).border }"
         >
-          {{ teamTag(role).text }}
+          {{ $t(teamTag(role).text) }}
         </span>
         <span class="stepper">
           <button :disabled="(game.counts[role] ?? 0) <= 0" @click="game.adjustRole(role, -1)">
@@ -153,30 +145,28 @@ const teamTag = (role: RoleKey) => {
       </div>
 
       <button class="btn ghost more" @click="showAllRoles = !showAllRoles">
-        {{ showAllRoles ? '只顯示這局用到的角色' : '更多角色（共 14 種）' }}
+        {{ showAllRoles ? $t('setup.usedOnly') : $t('setup.moreRoles', { n: ROLE_ORDER.length }) }}
       </button>
 
       <hr class="sep" />
       <div class="totals">
         <span class="muted">
-          合計
+          {{ $t('setup.total') }}
           <b :style="{ color: game.boardValid ? 'var(--sage)' : 'var(--blood)' }">
             {{ game.total }}
           </b>
-          / {{ game.playerCount }} 人
+          / {{ $t('setup.players', { n: game.playerCount }) }}
         </span>
         <button class="icon" @click="game.applyBoard(game.boardsForCount[0].id)">
-          回到推薦配置
+          {{ $t('setup.resetBoard') }}
         </button>
       </div>
-      <p v-if="!game.boardValid" class="tiny warn">角色總數與人數不符，無法開始。</p>
+      <p v-if="!game.boardValid" class="tiny warn">{{ $t('setup.mismatch') }}</p>
     </section>
 
     <section class="card">
-      <p class="eyebrow">四・玩家名單</p>
-      <p class="tiny names-note">
-        依座位順序填寫，按住右側 ≡ 拖曳可調整座位。MVP 與死訊都會用到這些名字。
-      </p>
+      <p class="eyebrow">{{ $t('setup.s4') }}</p>
+      <p class="tiny names-note">{{ $t('setup.namesNote') }}</p>
       <div class="names">
         <div
           v-for="i in game.playerCount"
@@ -191,7 +181,7 @@ const teamTag = (role: RoleKey) => {
             v-model="game.names[i - 1]"
             type="text"
             maxlength="10"
-            :aria-label="`第 ${i} 位玩家`"
+            :aria-label="$t('setup.seatLabel', { n: i })"
           />
           <!-- ponytail: pointer-only reorder, add arrow-key moves if keyboard users need it -->
           <span
@@ -209,50 +199,48 @@ const teamTag = (role: RoleKey) => {
     </section>
 
     <section class="card">
-      <p class="eyebrow">五・規則設定</p>
+      <p class="eyebrow">{{ $t('setup.s5') }}</p>
       <OptionToggle
-        title="屠邊獲勝"
-        desc="狼人殺光所有神職、或殺光所有平民即獲勝。關閉則為屠城（要殺光全部好人）。"
+        :title="$t('opt.winMode.title')"
+        :desc="$t('opt.winMode.desc')"
         :model-value="game.options.winMode === 'side'"
         @update:model-value="game.setOption('winMode', $event ? 'side' : 'all')"
       />
       <OptionToggle
-        title="同守同救則死亡"
-        desc="守衛守護與女巫解藥同時作用在同一人時，該玩家仍然死亡。"
+        :title="$t('opt.sameGuardSameSaveDies.title')"
+        :desc="$t('opt.sameGuardSameSaveDies.desc')"
         :model-value="game.options.sameGuardSameSaveDies"
         @update:model-value="game.setOption('sameGuardSameSaveDies', $event)"
       />
       <OptionToggle
-        title="女巫僅首夜可自救"
-        desc="第二夜之後，女巫不能用解藥救自己。"
+        :title="$t('opt.witchSelfSaveFirstNightOnly.title')"
+        :desc="$t('opt.witchSelfSaveFirstNightOnly.desc')"
         :model-value="game.options.witchSelfSaveFirstNightOnly"
         @update:model-value="game.setOption('witchSelfSaveFirstNightOnly', $event)"
       />
       <OptionToggle
-        title="女巫同夜不可雙藥"
-        desc="同一晚使用解藥後就不能再下毒。"
+        :title="$t('opt.witchNoDoubleSameNight.title')"
+        :desc="$t('opt.witchNoDoubleSameNight.desc')"
         :model-value="game.options.witchNoDoubleSameNight"
         @update:model-value="game.setOption('witchNoDoubleSameNight', $event)"
       />
       <OptionToggle
-        title="獵人被毒不可開槍"
-        desc="被女巫毒死時無法發動技能。"
+        :title="$t('opt.hunterBlockedByPoison.title')"
+        :desc="$t('opt.hunterBlockedByPoison.desc')"
         :model-value="game.options.hunterBlockedByPoison"
         @update:model-value="game.setOption('hunterBlockedByPoison', $event)"
       />
       <OptionToggle
-        title="已出局角色照常呼叫"
-        desc="即使該角色已出局，夜晚仍照流程念到他，避免大家從跳過的步驟推斷身分。"
+        :title="$t('opt.callDeadRoles.title')"
+        :desc="$t('opt.callDeadRoles.desc')"
         :model-value="game.options.callDeadRoles"
         @update:model-value="game.setOption('callDeadRoles', $event)"
       />
 
       <div class="roleline">
         <div class="txt">
-          <b>神職最短秒數</b>
-          <p class="tiny">
-            神職步驟開始後，要等這麼久才能按下一步，避免大家從動作快慢推斷有沒有用技能。
-          </p>
+          <b>{{ $t('opt.godMinSeconds.title') }}</b>
+          <p class="tiny">{{ $t('opt.godMinSeconds.desc') }}</p>
         </div>
         <span class="stepper">
           <button
@@ -271,23 +259,23 @@ const teamTag = (role: RoleKey) => {
 
       <div class="roleline speech">
         <div class="txt">
-          <b>發言計時</b>
-          <p class="tiny">白天輪流發言的方式。</p>
+          <b>{{ $t('opt.speechMode.title') }}</b>
+          <p class="tiny">{{ $t('opt.speechMode.desc') }}</p>
         </div>
         <div class="segmented">
           <button
             v-for="m in speechModes"
-            :key="m.value"
-            :class="{ sel: game.options.speechMode === m.value }"
-            @click="game.setOption('speechMode', m.value)"
+            :key="m"
+            :class="{ sel: game.options.speechMode === m }"
+            @click="game.setOption('speechMode', m)"
           >
-            {{ m.label }}
+            {{ $t(`opt.speechMode.${m}`) }}
           </button>
         </div>
       </div>
 
       <div v-if="game.options.speechMode === 'countdown'" class="roleline">
-        <span class="nm">每人秒數</span>
+        <span class="nm">{{ $t('opt.speechSeconds') }}</span>
         <span class="stepper">
           <button
             @click="game.setOption('speechSeconds', Math.max(30, game.options.speechSeconds - 15))"
@@ -305,51 +293,51 @@ const teamTag = (role: RoleKey) => {
     </section>
 
     <section class="card">
-      <p class="eyebrow">六・語音</p>
+      <p class="eyebrow">{{ $t('setup.s6') }}</p>
       <div class="roleline">
-        <span class="nm">使用的語音</span>
+        <span class="nm">{{ $t('setup.voice') }}</span>
         <select
           id="voice-select"
           class="select"
           :value="game.options.voiceName ?? ''"
           @change="game.setOption('voiceName', ($event.target as HTMLSelectElement).value || null)"
         >
-          <option value="">自動挑選</option>
-          <option v-for="v in zhVoices" :key="v.name" :value="v.name">
+          <option value="">{{ $t('setup.autoVoice') }}</option>
+          <option v-for="v in voices" :key="v.name" :value="v.name">
             {{ v.name }}（{{ v.lang }}）
           </option>
         </select>
       </div>
-      <button class="btn ghost more" @click="previewVoice">試聽</button>
+      <button class="btn ghost more" @click="previewVoice">{{ $t('setup.preview') }}</button>
 
       <div class="roleline">
         <div class="txt">
-          <b>夜晚配樂</b>
-          <p class="tiny">天黑時淡入並循環播放，天亮後淡出。音量在上方的「音量」調整。</p>
+          <b>{{ $t('opt.nightSound.title') }}</b>
+          <p class="tiny">{{ $t('opt.nightSound.desc') }}</p>
         </div>
         <div class="segmented">
           <button
             v-for="s in nightSounds"
-            :key="s.value"
-            :class="{ sel: game.options.nightSound === s.value }"
-            @click="game.setOption('nightSound', s.value)"
+            :key="s"
+            :class="{ sel: game.options.nightSound === s }"
+            @click="game.setOption('nightSound', s)"
           >
-            {{ s.label }}
+            {{ $t(`opt.nightSound.${s}`) }}
           </button>
         </div>
       </div>
     </section>
 
     <div class="btn-row">
-      <RouterLink class="btn ghost" to="/rules">角色與規則</RouterLink>
-      <RouterLink class="btn ghost" to="/glossary">專有名詞速查</RouterLink>
-      <RouterLink class="btn ghost" to="/records">MVP 紀錄</RouterLink>
+      <RouterLink class="btn ghost" to="/rules">{{ $t('nav.rules') }}</RouterLink>
+      <RouterLink class="btn ghost" to="/glossary">{{ $t('glossaryPage.title') }}</RouterLink>
+      <RouterLink class="btn ghost" to="/records">{{ $t('nav.records') }}</RouterLink>
     </div>
   </div>
 
   <BottomBar>
     <button class="btn primary" :disabled="!game.boardValid" @click="game.startGame()">
-      開始第 {{ game.round }} 局・發牌
+      {{ $t('setup.start', { n: game.round }) }}
     </button>
   </BottomBar>
 </template>

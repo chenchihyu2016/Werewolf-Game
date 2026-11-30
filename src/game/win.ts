@@ -1,4 +1,4 @@
-import type { GameOptions, Player, Winner } from './types'
+import type { GameOptions, MsgObj, Player, Winner } from './types'
 import { isGod, isPlainVillager, isWolf } from './roles'
 import { seatName } from './speech'
 
@@ -57,18 +57,18 @@ export function winReason(
   const living = players.filter((p) => p.alive)
   const goodGod = (p: Player) => faction(p) === 'good' && isGod(p)
   const goodVillager = (p: Player) => faction(p) === 'good' && isPlainVillager(p)
-  if (winner === 'lovers') return '第三方淘汰了其他所有陣營，獲勝。'
+  if (winner === 'lovers') return 'win.lovers'
   if (winner === 'good') {
-    return players.some((p) => faction(p) === 'third') ? '狼人與第三方全部出局。' : '狼人全部出局。'
+    return players.some((p) => faction(p) === 'third') ? 'win.goodThird' : 'win.good'
   }
   if (winner !== 'wolf') return ''
   if (opts.winMode === 'side') {
-    if (players.some(goodGod) && !living.some(goodGod)) return '神職全部出局（屠邊）。'
-    if (players.some(goodVillager) && !living.some(goodVillager)) return '平民全部出局（屠邊）。'
+    if (players.some(goodGod) && !living.some(goodGod)) return 'win.gods'
+    if (players.some(goodVillager) && !living.some(goodVillager)) return 'win.villagers'
   } else if (!living.some((p) => faction(p) === 'good')) {
-    return '好人全部出局（屠城）。'
+    return 'win.all'
   }
-  return '存活的狼人數已追平好人。'
+  return 'win.parity'
 }
 
 export function forcedNightWin(
@@ -77,7 +77,7 @@ export function forcedNightWin(
   lovers: [number, number] | null,
   witchStock: { antidote: boolean; poison: boolean },
   nextNight: number,
-): string | null {
+): MsgObj | null {
   if (opts.winMode !== 'side') return null
   const faction = factionOf(players, lovers)
   const living = players.filter((p) => p.alive)
@@ -91,8 +91,8 @@ export function forcedNightWin(
   const goodGod = (p: Player) => faction(p) === 'good' && isGod(p)
   const goodVillager = (p: Player) => faction(p) === 'good' && isPlainVillager(p)
   const sides = [
-    { label: '神職', had: players.some(goodGod), left: living.filter(goodGod) },
-    { label: '平民', had: players.some(goodVillager), left: living.filter(goodVillager) },
+    { label: 'god', had: players.some(goodGod), left: living.filter(goodGod) },
+    { label: 'villager', had: players.some(goodVillager), left: living.filter(goodVillager) },
   ]
   for (const side of sides) {
     if (!side.had || side.left.length !== 1) continue
@@ -100,7 +100,7 @@ export function forcedNightWin(
     if (last.role === 'hunter') continue
     const selfBlocked = last.id === witch?.id && opts.witchSelfSaveFirstNightOnly && nextNight > 1
     if (witch && witchStock.antidote && !selfBlocked) continue
-    return `最後一位${side.label} ${seatName(last)} 今晚無法被保護，狼人必定得手，提前結束。`
+    return { k: `win.forced.${side.label}`, p: { name: seatName(last) } }
   }
   return null
 }

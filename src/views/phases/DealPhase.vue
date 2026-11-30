@@ -31,23 +31,23 @@ watch(
 
 <template>
   <div v-if="player" class="wrap">
-    <p class="eyebrow">請把裝置交給第 {{ player.seat }} 位</p>
+    <p class="eyebrow">{{ $t('deal.handTo', { n: player.seat }) }}</p>
     <h2 class="who">{{ player.name }}</h2>
-    <p class="muted">確認旁邊的人看不到螢幕，再點一下下方卡片。</p>
+    <p class="muted">{{ $t('deal.privacy') }}</p>
 
-    <RevealCard v-model:revealed="revealed" prompt="點一下顯示身分" hint="再點一下即隱藏">
+    <RevealCard v-model:revealed="revealed" :prompt="$t('deal.reveal')" :hint="$t('deal.hide')">
       <template v-if="role">
-        <p class="rolebig" :style="{ color: roleColor }">{{ role.name }}</p>
-        <p class="muted summary">{{ role.summary }}</p>
+        <p class="rolebig" :style="{ color: roleColor }">{{ $t(`roles.${role.key}.name`) }}</p>
+        <p class="muted summary">{{ $t(`roles.${role.key}.summary`) }}</p>
       </template>
     </RevealCard>
 
-    <p class="tiny footnote">看完後按「蓋牌」，再把裝置傳給下一位。全部發完後，裝置交回法官。</p>
+    <p class="tiny footnote">{{ $t('deal.footnote') }}</p>
   </div>
 
   <BottomBar>
     <button class="btn primary" :disabled="!seen" @click="game.dealNext()">
-      {{ seen ? '我看完了・蓋牌' : '請先點卡片查看身分' }}
+      {{ seen ? $t('deal.done') : $t('deal.tapFirst') }}
     </button>
   </BottomBar>
 </template>

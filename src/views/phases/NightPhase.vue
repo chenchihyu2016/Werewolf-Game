@@ -8,6 +8,7 @@ import { useHowl } from '../../composables/useHowl'
 import BottomBar from '../../components/BottomBar.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import ScriptCard from '../../components/ScriptCard.vue'
+import { t } from '../../i18n'
 
 const game = useGameStore()
 const { say, replay } = useSpeech()
@@ -63,15 +64,15 @@ const graveIsWolf = computed(() =>
 )
 
 const HOLLOW_MAP = {
-  cupid: '丘比特',
-  guard: '守衛',
-  wolfBeauty: '狼美人',
-  witch: '女巫',
-  seer: '預言家',
-  gravekeeper: '守墓人',
+  cupid: 'cupid',
+  guard: 'guard',
+  wolfBeauty: 'wolfBeauty',
+  witch: 'witch',
+  seer: 'seer',
+  gravekeeper: 'gravekeeper',
 } as const
 
-const hollowName = computed(() => HOLLOW_MAP[step.value as keyof typeof HOLLOW_MAP] ?? '')
+const hollowName = computed(() => t(`roles.${step.value}.name`))
 const hollow = computed(() => {
   const key = step.value as keyof typeof HOLLOW_MAP
   return key in HOLLOW_MAP ? game.stepIsHollow(key) : false
@@ -107,18 +108,7 @@ onScopeDispose(() => {
   if (tickHandle) clearInterval(tickHandle)
 })
 
-const CLOSE_LABEL: Record<string, string> = {
-  open: '下一步',
-  cupid: '丘比特請閉眼・下一步',
-  guard: '守衛請閉眼・下一步',
-  wolf: '狼人請閉眼・下一步',
-  wolfBeauty: '狼美人請閉眼・下一步',
-  witch: '女巫請閉眼・下一步',
-  seer: '預言家請閉眼・下一步',
-  gravekeeper: '守墓人請閉眼・下一步',
-}
-
-const nextLabel = computed(() => CLOSE_LABEL[step.value] ?? '下一步')
+const nextLabel = computed(() => t(`night.next.${step.value}`))
 const locked = computed(() => isGodStep.value && elapsed.value < minSeconds.value)
 const nextDisabled = computed(() => {
   if (locked.value) return true
@@ -128,9 +118,9 @@ const nextDisabled = computed(() => {
   return false
 })
 const blockedHint = computed(() => {
-  if (locked.value) return `請稍候 ${minSeconds.value - elapsed.value} 秒`
-  if (step.value === 'seer') return '請先選擇查驗對象'
-  if (step.value === 'cupid') return '請選擇兩位玩家'
+  if (locked.value) return t('night.wait', { n: minSeconds.value - elapsed.value })
+  if (step.value === 'seer') return t('night.pickSeer')
+  if (step.value === 'cupid') return t('night.pickTwo')
   return ''
 })
 </script>
@@ -138,32 +128,32 @@ const blockedHint = computed(() => {
 <template>
   <ScriptCard
     :line="game.currentScript"
-    hint="讓所有人聽清楚後，再進行下一步。"
+    :hint="$t('night.hint')"
     @replay="replay(game.options.voiceVolume > 0)"
   />
 
   <section v-if="hollow" class="card">
-    <p class="muted no-m">{{ hollowName }}已經出局，無法使用技能。這一步只是照常呼叫。</p>
-    <p class="tiny spaced">{{ hollowAutoAt - elapsed }} 秒後自動進入下一步。</p>
+    <p class="muted no-m">{{ $t('night.hollow', { role: hollowName }) }}</p>
+    <p class="tiny spaced">{{ $t('night.autoNext', { n: hollowAutoAt - elapsed }) }}</p>
   </section>
 
   <section v-else-if="step === 'open'" class="card">
-    <p class="muted no-m">確認全部玩家都閉上眼睛後，開始夜晚流程。</p>
+    <p class="muted no-m">{{ $t('night.openNote') }}</p>
   </section>
 
   <section v-else-if="step === 'cupid'" class="card">
-    <p class="eyebrow">連結哪兩位成為情侶</p>
+    <p class="eyebrow">{{ $t('night.cupidTitle') }}</p>
     <PlayerGrid :players="alive" :selected-ids="cupidPicks" @pick="pickLover" />
     <p v-if="cupidPicks.length" class="tiny spaced">
-      已選：{{ cupidPicks.map(game.nameOf).join('、') }}
+      {{ $t('night.picked', { names: cupidPicks.map(game.nameOf) }) }}
     </p>
     <p v-if="game.lovers" class="tiny spaced">
-      請拍醒這兩位互相確認身分，再讓他們閉眼。情侶其中一人死亡時，另一人會殉情。
+      {{ $t('night.loversNote') }}
     </p>
   </section>
 
   <section v-else-if="step === 'guard'" class="card">
-    <p class="eyebrow">守衛守護誰</p>
+    <p class="eyebrow">{{ $t('night.guardTitle') }}</p>
     <PlayerGrid
       :players="alive"
       :selected="game.nightActions.guardTarget"
@@ -171,88 +161,88 @@ const blockedHint = computed(() => {
       @pick="game.setAction('guardTarget', $event)"
     />
     <p v-if="game.lastGuard !== null" class="tiny spaced">
-      上一晚守護的是 {{ game.nameOf(game.lastGuard) }}，本晚不能重複。
+      {{ $t('night.lastGuard', { name: game.nameOf(game.lastGuard) }) }}
     </p>
     <button class="btn ghost spaced" @click="game.setAction('guardTarget', null)">
-      今晚不守護任何人
+      {{ $t('night.noGuard') }}
     </button>
   </section>
 
   <section v-else-if="step === 'wolf'" class="card">
-    <p class="eyebrow">狼人要擊殺誰</p>
+    <p class="eyebrow">{{ $t('night.wolfTitle') }}</p>
     <PlayerGrid
       :players="alive"
       :selected="game.nightActions.wolfTarget"
       @pick="game.setAction('wolfTarget', $event)"
     />
     <button class="btn ghost spaced" @click="game.setAction('wolfTarget', null)">
-      空刀（今晚不殺人）
+      {{ $t('night.noKill') }}
     </button>
   </section>
 
   <section v-else-if="step === 'wolfBeauty'" class="card">
-    <p class="eyebrow">狼美人魅惑誰</p>
-    <p class="muted">狼美人死亡時，被魅惑的人會殉情。</p>
+    <p class="eyebrow">{{ $t('night.charmTitle') }}</p>
+    <p class="muted">{{ $t('night.charmNote') }}</p>
     <PlayerGrid
       :players="alive"
       :selected="game.nightActions.charmTarget"
       @pick="game.setAction('charmTarget', $event)"
     />
     <p v-if="game.charmed !== null" class="tiny spaced">
-      目前被魅惑的是 {{ game.nameOf(game.charmed) }}，重新選擇會取代原本的對象。
+      {{ $t('night.charmed', { name: game.nameOf(game.charmed) }) }}
     </p>
     <button class="btn ghost spaced" @click="game.setAction('charmTarget', null)">
-      今晚不更換魅惑對象
+      {{ $t('night.keepCharm') }}
     </button>
   </section>
 
   <template v-else-if="step === 'witch'">
     <section class="card">
-      <p class="eyebrow">解藥</p>
+      <p class="eyebrow">{{ $t('night.antidote') }}</p>
       <p v-if="!game.witchStock.antidote" class="muted no-m">
-        解藥已經用掉了。依規則不再告知女巫今晚的死訊。
+        {{ $t('night.antidoteUsed') }}
       </p>
-      <p v-else-if="victim === null" class="muted no-m">今晚狼人沒有擊殺任何人，無須用藥。</p>
+      <p v-else-if="victim === null" class="muted no-m">{{ $t('night.noVictim') }}</p>
       <template v-else>
         <p class="muted">
-          今晚被狼人擊殺的是 <b class="blood">{{ game.nameOf(victim) }}</b
-          >。
+          {{ $t('night.victimBefore') }}<b class="blood">{{ $t(game.nameOf(victim)) }}</b
+          >{{ $t('night.victimAfter') }}
         </p>
-        <p v-if="selfSaveBlocked" class="tiny blood">死者就是女巫本人，依規則第二夜起不可自救。</p>
+        <p v-if="selfSaveBlocked" class="tiny blood">{{ $t('night.selfBlocked') }}</p>
         <div v-else class="btn-row">
           <button
             class="btn"
             :class="{ primary: game.nightActions.witchSave }"
             @click="game.setAction('witchSave', true)"
           >
-            使用解藥
+            {{ $t('night.useAntidote') }}
           </button>
           <button
             class="btn"
             :class="{ primary: !game.nightActions.witchSave }"
             @click="game.setAction('witchSave', false)"
           >
-            不使用
+            {{ $t('night.dontUse') }}
           </button>
         </div>
       </template>
     </section>
 
     <section class="card spaced">
-      <p class="eyebrow">毒藥</p>
-      <p v-if="!game.witchStock.poison" class="muted no-m">毒藥已經用掉了。</p>
+      <p class="eyebrow">{{ $t('night.poison') }}</p>
+      <p v-if="!game.witchStock.poison" class="muted no-m">{{ $t('err.poisonUsed') }}</p>
       <p v-else-if="poisonBlockedByAntidote" class="muted no-m">
-        本晚已使用解藥，依規則不能再下毒。
+        {{ $t('night.poisonBlocked') }}
       </p>
       <template v-else>
-        <p class="muted">要毒誰？不用就略過。</p>
+        <p class="muted">{{ $t('night.poisonWho') }}</p>
         <PlayerGrid
           :players="alive"
           :selected="game.nightActions.witchPoison"
           @pick="game.setAction('witchPoison', $event)"
         />
         <button class="btn ghost spaced" @click="game.setAction('witchPoison', null)">
-          今晚不使用毒藥
+          {{ $t('night.noPoison') }}
         </button>
       </template>
     </section>
@@ -260,36 +250,38 @@ const blockedHint = computed(() => {
 
   <template v-else-if="step === 'seer'">
     <section v-if="seerTarget" class="result-panel">
-      <p class="eyebrow">查驗結果</p>
-      <p class="muted no-m">{{ seerTarget.name }} 的身分是</p>
+      <p class="eyebrow">{{ $t('night.seerResult') }}</p>
+      <p class="muted no-m">{{ $t('night.seerIs', { name: seerTarget.name }) }}</p>
       <p class="big" :class="seerShowsWolf ? 'wolf' : 'good'">
-        {{ seerShowsWolf ? '狼人' : '好人' }}
+        {{ seerShowsWolf ? $t('night.wolf') : $t('night.good') }}
       </p>
-      <p class="tiny spaced">請用手勢（拇指向上／向下）告知預言家，不要念出聲音。</p>
+      <p class="tiny spaced">{{ $t('night.seerGesture') }}</p>
     </section>
     <section v-else class="card">
-      <p class="eyebrow">預言家查驗誰</p>
+      <p class="eyebrow">{{ $t('night.seerTitle') }}</p>
       <PlayerGrid :players="seerCandidates" @pick="game.setAction('seerTarget', $event)" />
     </section>
   </template>
 
   <section v-else-if="step === 'gravekeeper'" class="result-panel">
-    <p class="eyebrow">守墓人</p>
+    <p class="eyebrow">{{ $t('roles.gravekeeper.name') }}</p>
     <template v-if="graveTarget">
-      <p class="muted no-m">昨天被投票出局的 {{ graveTarget.name }}</p>
+      <p class="muted no-m">{{ $t('night.graveIs', { name: graveTarget.name }) }}</p>
       <p class="big" :class="graveIsWolf ? 'wolf' : 'good'">
-        {{ graveIsWolf ? '是狼人' : '不是狼人' }}
+        {{ graveIsWolf ? $t('night.isWolf') : $t('night.notWolf') }}
       </p>
-      <p class="tiny spaced">請用手勢告知守墓人，不要念出聲音。</p>
+      <p class="tiny spaced">{{ $t('night.graveGesture') }}</p>
     </template>
     <template v-else>
-      <p class="muted no-m">昨天沒有人被投票出局，今晚沒有資訊可以給。</p>
-      <p class="tiny spaced">仍然請守墓人睜眼再閉眼，保持流程一致。</p>
+      <p class="muted no-m">{{ $t('night.graveNone') }}</p>
+      <p class="tiny spaced">{{ $t('night.graveKeep') }}</p>
     </template>
   </section>
 
   <BottomBar>
-    <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">上一步</button>
+    <button v-if="game.canUndo" class="btn ghost back" @click="game.undo()">
+      {{ $t('common.undo') }}
+    </button>
     <button class="btn primary" :disabled="nextDisabled" @click="game.advanceNight()">
       {{ nextDisabled ? blockedHint : nextLabel }}
     </button>

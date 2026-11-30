@@ -15,7 +15,7 @@ describe('BOARDS', () => {
 
   it.each(entries)('%i 人的每個板子角色總數都等於人數', (n, boards) => {
     boards.forEach((b) => {
-      expect(countsTotal(b.counts), `${b.label}（${b.id}）人數對不上`).toBe(n)
+      expect(countsTotal(b.counts), `${b.id} 人數對不上`).toBe(n)
     })
   })
 

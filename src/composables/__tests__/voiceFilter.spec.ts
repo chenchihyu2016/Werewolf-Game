@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isAllowedVoice } from '../useSpeech'
+import { locale } from '../../i18n'
+
+locale.value = 'zh-TW'
 
 const voice = (name: string, lang: string) => ({ name, lang })
 
@@ -31,5 +34,11 @@ describe('isAllowedVoice', () => {
     expect(isAllowedVoice(voice('Google 普通话（中国大陆）', 'zh-CN'))).toBe(false)
     expect(isAllowedVoice(voice('Meijia', 'zh-CN'))).toBe(false)
     expect(isAllowedVoice(voice('Samantha', 'en-US'))).toBe(false)
+  })
+
+  it('英文介面改挑英文語音', () => {
+    expect(isAllowedVoice(voice('Samantha', 'en-US'), 'en')).toBe(true)
+    expect(isAllowedVoice(voice('Google US English', 'en-US'), 'en')).toBe(true)
+    expect(isAllowedVoice(voice('Meijia', 'zh-TW'), 'en')).toBe(false)
   })
 })

@@ -46,7 +46,7 @@ export class Room extends DurableObject {
     const { 0: client, 1: server } = new WebSocketPair()
     if (!this.state) {
       server.accept()
-      send(server, { t: 'error', message: '找不到這個房間。' })
+      send(server, { t: 'error', message: { k: 'err.noRoom' } })
       server.close(CLOSE_NO_ROOM, 'room not found')
       return new Response(null, { status: 101, webSocket: client })
     }
@@ -69,10 +69,10 @@ export class Room extends DurableObject {
     if (msg.t === 'join' || msg.t === 'rejoin') {
       const seat =
         msg.t === 'join'
-          ? join(state, String(msg.name ?? ''), crypto.randomUUID())
+          ? join(state, String(msg.name ?? ''), crypto.randomUUID(), String(msg.fallback ?? ''))
           : rejoin(state, msg.token)
-      if (seat === null) return send(ws, { t: 'error', message: '找不到你的座位，請重新加入。' })
-      if (typeof seat === 'string') return send(ws, { t: 'error', message: seat })
+      if (seat === null) return send(ws, { t: 'error', message: { k: 'err.rejoin' } })
+      if ('k' in seat) return send(ws, { t: 'error', message: seat })
       ws.serializeAttachment({ you: seat.id } satisfies Attachment)
       send(ws, { t: 'welcome', you: seat.id, token: seat.token })
       await this.save()
@@ -117,7 +117,7 @@ export class Room extends DurableObject {
   private closeSeat(id: number) {
     this.ctx.getWebSockets().forEach((ws) => {
       if ((ws.deserializeAttachment() as Attachment).you !== id) return
-      send(ws, { t: 'error', message: '你已被主持人移出房間。' })
+      send(ws, { t: 'error', message: { k: 'err.kicked' } })
       ws.serializeAttachment({ you: null } satisfies Attachment)
       ws.close(CLOSE_KICKED, 'kicked')
     })

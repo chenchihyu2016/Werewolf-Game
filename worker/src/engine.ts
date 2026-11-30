@@ -1,4 +1,4 @@
-import type { GameOptions, Player, RoleKey, Winner } from '../../src/game/types'
+import type { GameOptions, Msg, MsgObj, Player, RoleKey, Winner } from '../../src/game/types'
 import { ROLES, canDetonate, seerSeesWolf, wolfKillers } from '../../src/game/roles'
 import { MIN_PLAYERS, countsTotal } from '../../src/game/presets'
 import { buildNightSteps, type NightStepId } from '../../src/game/nightFlow'
@@ -68,11 +68,11 @@ export interface GameState {
   pendingHunters: number[]
   lastWords: number[]
   knightDueled: boolean
-  secrets: Record<number, string[]>
-  log: string[]
+  secrets: Record<number, Msg[]>
+  log: Msg[]
   votes: VoteRecord[]
   winner: Winner
-  winReason: string
+  winReason: Msg
 }
 
 export type Action =
@@ -105,14 +105,14 @@ export function shuffle<T>(input: T[], rng: Rng): T[] {
 
 const byId = (g: GameState, id: number | null) =>
   id === null ? undefined : g.players.find((p) => p.id === id)
-const nameOf = (g: GameState, id: number | null) => {
+const nameOf = (g: GameState, id: number | null): Msg => {
   const p = byId(g, id)
   return p ? seatName(p) : '—'
 }
 const alive = (g: GameState) => g.players.filter((p) => p.alive)
 const isAliveId = (g: GameState, id: unknown) =>
   typeof id === 'number' && !!g.players.find((p) => p.id === id && p.alive)
-const secret = (g: GameState, id: number, line: string) => {
+const secret = (g: GameState, id: number, line: Msg) => {
   g.secrets[id] = [...(g.secrets[id] ?? []), line]
 }
 
@@ -152,15 +152,15 @@ export function startGame(
   options: GameOptions,
   now: number,
   rng: Rng,
-): GameState | string {
-  if (seats.length < MIN_PLAYERS) return `至少需要 ${MIN_PLAYERS} 位玩家。`
-  if (countsTotal(counts) !== seats.length) return '角色總數與人數不符。'
+): GameState | MsgObj {
+  if (seats.length < MIN_PLAYERS) return { k: 'err.minPlayers', p: { n: MIN_PLAYERS } }
+  if (countsTotal(counts) !== seats.length) return { k: 'err.countMismatch' }
   const deck: RoleKey[] = []
   ;(Object.keys(counts) as RoleKey[]).forEach((role) => {
     if (!(role in ROLES)) return
     for (let i = 0; i < (counts[role] ?? 0); i++) deck.push(role)
   })
-  if (deck.length !== seats.length) return '角色總數與人數不符。'
+  if (deck.length !== seats.length) return { k: 'err.countMismatch' }
   const roles = shuffle(deck, rng)
   const players: Player[] = seats.map((s, i) => ({
     id: s.id,
@@ -194,7 +194,7 @@ export function startGame(
     lastWords: [],
     knightDueled: false,
     secrets: {},
-    log: ['身分已經發下，請查看自己的身分。'],
+    log: ['log.dealt'],
     votes: [],
     winner: null,
     winReason: '',
@@ -202,17 +202,11 @@ export function startGame(
   const wolves = players.filter(isAwakeWolf)
   wolves.forEach((w) => {
     const mates = wolves.filter((x) => x.id !== w.id).map((x) => x.name)
-    secret(g, w.id, mates.length ? `你的狼隊友：${mates.join('、')}。` : '你是場上唯一睜眼的狼。')
+    secret(g, w.id, mates.length ? { k: 'secret.mates', p: { names: mates } } : 'secret.loneWolf')
   })
   players
     .filter((p) => p.role === 'hiddenWolf')
-    .forEach((p) =>
-      secret(
-        g,
-        p.id,
-        '你是隱狼，狼隊友不知道你是誰。其他狼人全部出局後，改由你在夜晚刀人。你不能自爆。',
-      ),
-    )
+    .forEach((p) => secret(g, p.id, 'secret.hiddenWolf'))
   return g
 }
 
@@ -227,11 +221,10 @@ const limitMs = (seconds: number) => (seconds > 0 ? seconds * 1000 : null)
 const speechMs = (g: GameState) =>
   g.options.speechMode === 'countdown' ? g.options.speechSeconds * 1000 : SPEECH_MAX_MS
 
-function finish(g: GameState, w: Winner, reason: string, now: number) {
+function finish(g: GameState, w: Winner, reason: Msg, now: number) {
   g.winner = w
   g.winReason = reason
-  const side = w === 'good' ? '好人陣營' : w === 'wolf' ? '狼人陣營' : '第三方'
-  g.log.push(`遊戲結束，${side}獲勝。${reason}`)
+  g.log.push([{ k: 'log.gameOver', p: { side: `side.${w}` } }, reason])
   enter(g, { k: 'result' }, now, null)
 }
 
@@ -272,8 +265,11 @@ function enterNightStep(g: GameState, index: number, now: number, rng: Rng) {
         g,
         keeper.id,
         target
-          ? `第 ${g.night} 夜：昨天被投票出局的 ${target.name} ${isWolfTeam(target) ? '是狼人' : '不是狼人'}。`
-          : `第 ${g.night} 夜：昨天沒有人被投票出局。`,
+          ? {
+              k: isWolfTeam(target) ? 'secret.graveWolf' : 'secret.graveGood',
+              p: { n: g.night, name: target.name },
+            }
+          : { k: 'secret.graveNone', p: { n: g.night } },
       )
     }
   }
@@ -303,7 +299,7 @@ function finishNightStep(g: GameState, now: number, rng: Rng) {
   enterNightStep(g, g.stage.index + 1, now, rng)
 }
 
-const deathCtx = (g: GameState, label: string) => ({
+const deathCtx = (g: GameState, label: MsgObj) => ({
   opts: g.options,
   dayLabel: label,
   lovers: g.lovers,
@@ -316,7 +312,7 @@ function resolveDawn(g: GameState, now: number, rng: Rng) {
   g.lastGuard = g.actions.guardTarget
   g.lastVotedOut = null
   const seeds = resolveNightSeeds(g.actions, g.options)
-  const outcome = applyDeaths(g.players, seeds, deathCtx(g, `第 ${g.night} 夜`))
+  const outcome = applyDeaths(g.players, seeds, deathCtx(g, { k: 'nightLabel', p: { n: g.night } }))
   g.pendingHunters = outcome.pending.map((a) => a.playerId)
   g.lastWords = g.night === 1 ? outcome.died.map((d) => d.id) : []
   g.flow = 'dawn'
@@ -338,29 +334,29 @@ function proceed(g: GameState, now: number) {
   if (w) return finish(g, w, winReason(g.players, g.options, w, g.lovers), now)
   const hunter = g.pendingHunters[0]
   if (hunter !== undefined) {
-    g.log.push(`${nameOf(g, hunter)}，你要選擇開槍嗎？`)
+    g.log.push({ k: 'log.hunterAsk', p: { name: nameOf(g, hunter) } })
     return enter(g, { k: 'hunter', id: hunter }, now, ACT_MS)
   }
   const speaker = g.lastWords.shift()
   if (speaker !== undefined) {
-    g.log.push(`請 ${nameOf(g, speaker)} 發表遺言。`)
+    g.log.push({ k: 'log.lastWords', p: { name: nameOf(g, speaker) } })
     return enter(g, { k: 'lastWords', id: speaker }, now, speechMs(g))
   }
   if (g.flow === 'dawn') {
     const order = speechOrder(g.players, g.anchor).map((p) => p.id)
-    g.log.push(`請 ${nameOf(g, order[0])} 開始發言。`)
+    g.log.push({ k: 'log.speechStart', p: { name: nameOf(g, order[0]) } })
     return enter(g, { k: 'speech', order, index: 0, pk: false }, now, speechMs(g))
   }
   enter(g, { k: 'dusk' }, now, ANNOUNCE_MS)
 }
 
-function alsoOut(g: GameState, died: DeathSeed[], announced: (number | null)[]) {
+function alsoOut(g: GameState, died: DeathSeed[], announced: (number | null)[]): Msg {
   const extra = died.filter((d) => !announced.includes(d.id))
-  return extra.length ? `${extra.map((d) => nameOf(g, d.id)).join('、')} 也出局了。` : ''
+  return extra.length ? { k: 'log.alsoOut', p: { names: extra.map((d) => nameOf(g, d.id)) } } : ''
 }
 
 function kill(g: GameState, seeds: DeathSeed[]) {
-  const outcome = applyDeaths(g.players, seeds, deathCtx(g, `第 ${g.night} 天`))
+  const outcome = applyDeaths(g.players, seeds, deathCtx(g, { k: 'dayLabel', p: { n: g.night } }))
   g.pendingHunters = [...g.pendingHunters, ...outcome.pending.map((a) => a.playerId)]
   return outcome
 }
@@ -369,7 +365,7 @@ function startVote(g: GameState, now: number, candidates: number[], pk: boolean)
   const voters = alive(g)
     .filter((p) => p.canVote && !(pk && candidates.includes(p.id)))
     .map((p) => p.id)
-  g.log.push(pk ? 'PK 投票開始，PK 的玩家不能投票。' : '現在開始投票。')
+  g.log.push(pk ? 'log.pkVote' : 'log.vote')
   enter(g, { k: 'vote', candidates, voters, ballots: {}, pk }, now, limitMs(g.options.voteSeconds))
 }
 
@@ -395,18 +391,19 @@ function tally(g: GameState, now: number) {
   g.lastVotedOut = null
 
   if (leaders.length === 0) {
-    g.log.push(pk ? 'PK 投票全員棄票，本輪沒有人出局。' : '全員棄票，本輪沒有人出局。')
+    g.log.push(pk ? 'log.pkAllAbstain' : 'log.allAbstain')
     return enter(g, { k: 'dusk' }, now, ANNOUNCE_MS)
   }
   if (leaders.length > 1) {
     const order = g.players.filter((p) => leaders.includes(p.id)).map((p) => p.id)
     if (pk) {
-      g.log.push('再次平票，本輪沒有人出局。')
+      g.log.push('log.tieAgain')
       return enter(g, { k: 'dusk' }, now, ANNOUNCE_MS)
     }
-    g.log.push(
-      `${order.map((id) => nameOf(g, id)).join('、')} 平票，進入 PK 發言。請 ${nameOf(g, order[0])} 發言。`,
-    )
+    g.log.push({
+      k: 'log.tie',
+      p: { names: order.map((id) => nameOf(g, id)), name: nameOf(g, order[0]) },
+    })
     return enter(g, { k: 'speech', order, index: 0, pk: true }, now, speechMs(g))
   }
 
@@ -414,12 +411,15 @@ function tally(g: GameState, now: number) {
   record.out = target
   const outcome = kill(g, [{ id: target, cause: 'vote' }])
   if (outcome.idiotRevealed.length) {
-    g.log.push(`${nameOf(g, target)} 翻牌為白痴，存活但失去投票權。`)
+    g.log.push({ k: 'log.idiot', p: { name: nameOf(g, target) } })
     return enter(g, { k: 'dusk' }, now, ANNOUNCE_MS)
   }
   g.lastVotedOut = target
   g.lastWords = [target]
-  g.log.push(`${nameOf(g, target)} 被投票出局。${alsoOut(g, outcome.died, [target])}`)
+  g.log.push([
+    { k: 'log.votedOut', p: { name: nameOf(g, target) } },
+    alsoOut(g, outcome.died, [target]),
+  ])
   proceed(g, now)
 }
 
@@ -438,7 +438,7 @@ function advance(g: GameState, now: number, rng: Rng) {
       return proceed(g, now)
     case 'speech': {
       if (s.index + 1 < s.order.length) {
-        g.log.push(`請 ${nameOf(g, s.order[s.index + 1])} 發言。`)
+        g.log.push({ k: 'log.speak', p: { name: nameOf(g, s.order[s.index + 1]) } })
         return enter(g, { ...s, index: s.index + 1 }, now, speechMs(g))
       }
       return startVote(g, now, s.pk ? s.order : alive(g).map((p) => p.id), s.pk)
@@ -487,49 +487,50 @@ function shoot(g: GameState, hunter: number, target: number | null, now: number)
   if (target !== null) {
     const outcome = kill(g, [{ id: target, cause: 'hunter' }])
     if (g.flow !== 'event') g.lastWords = [...g.lastWords, target]
-    g.log.push(
-      `${nameOf(g, hunter)} 開槍帶走了 ${nameOf(g, target)}。${alsoOut(g, outcome.died, [target])}`,
-    )
+    g.log.push([
+      { k: 'log.shot', p: { name: nameOf(g, hunter), target: nameOf(g, target) } },
+      alsoOut(g, outcome.died, [target]),
+    ])
   }
   proceed(g, now)
 }
 
-export function act(g: GameState, you: number, a: Action, now: number, rng: Rng): string | null {
+export function act(g: GameState, you: number, a: Action, now: number, rng: Rng): MsgObj | null {
   const me = byId(g, you)
-  if (!me) return '你不在這局遊戲中。'
+  if (!me) return { k: 'err.notInGame' }
   const s = g.stage
   const step = currentStep(g)
   const amActor = nightActors(g).some((p) => p.id === you)
 
   switch (a.t) {
     case 'ready':
-      if (s.k !== 'deal') return '現在不是看牌時間。'
+      if (s.k !== 'deal') return { k: 'err.notDeal' }
       if (!s.ready.includes(you)) s.ready.push(you)
       break
 
     case 'lovers': {
-      if (step !== 'cupid' || !amActor || s.k !== 'night' || s.acted) return '現在不能連結情侶。'
+      if (step !== 'cupid' || !amActor || s.k !== 'night' || s.acted) return { k: 'err.noLovers' }
       const [x, y] = Array.isArray(a.ids) ? a.ids : []
-      if (x === y || !isAliveId(g, x) || !isAliveId(g, y)) return '請選擇兩位不同的存活玩家。'
+      if (x === y || !isAliveId(g, x) || !isAliveId(g, y)) return { k: 'err.twoAlive' }
       g.lovers = [x, y]
       s.acted = true
-      secret(g, you, `你連結了 ${nameOf(g, x)} 與 ${nameOf(g, y)} 成為情侶。`)
-      secret(g, x, `你和 ${nameOf(g, y)} 是情侶，一人死亡另一人會殉情。`)
-      secret(g, y, `你和 ${nameOf(g, x)} 是情侶，一人死亡另一人會殉情。`)
+      secret(g, you, { k: 'secret.cupid', p: { a: nameOf(g, x), b: nameOf(g, y) } })
+      secret(g, x, { k: 'secret.lover', p: { name: nameOf(g, y) } })
+      secret(g, y, { k: 'secret.lover', p: { name: nameOf(g, x) } })
       break
     }
 
     case 'guard':
-      if (step !== 'guard' || !amActor || s.k !== 'night' || s.acted) return '現在不能守護。'
-      if (a.target !== null && !isAliveId(g, a.target)) return '只能守護存活的玩家。'
-      if (a.target !== null && a.target === g.lastGuard) return '不能連續兩晚守護同一人。'
+      if (step !== 'guard' || !amActor || s.k !== 'night' || s.acted) return { k: 'err.noGuard' }
+      if (a.target !== null && !isAliveId(g, a.target)) return { k: 'err.guardAlive' }
+      if (a.target !== null && a.target === g.lastGuard) return { k: 'err.guardRepeat' }
       g.actions.guardTarget = a.target
       s.acted = true
       break
 
     case 'wolf': {
-      if (step !== 'wolf' || !amActor || s.k !== 'night' || s.acted) return '現在不能選擇擊殺目標。'
-      if (a.target !== null && !isAliveId(g, a.target)) return '只能擊殺存活的玩家。'
+      if (step !== 'wolf' || !amActor || s.k !== 'night' || s.acted) return { k: 'err.noKill' }
+      if (a.target !== null && !isAliveId(g, a.target)) return { k: 'err.killAlive' }
       g.wolfPicks[you] = a.target
       const picks = nightActors(g).map((p) => g.wolfPicks[p.id])
       if (picks.every((t) => t !== undefined && t === picks[0])) {
@@ -540,20 +541,21 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
     }
 
     case 'charm':
-      if (step !== 'wolfBeauty' || !amActor || s.k !== 'night' || s.acted) return '現在不能魅惑。'
-      if (a.target !== null && !isAliveId(g, a.target)) return '只能魅惑存活的玩家。'
+      if (step !== 'wolfBeauty' || !amActor || s.k !== 'night' || s.acted)
+        return { k: 'err.noCharm' }
+      if (a.target !== null && !isAliveId(g, a.target)) return { k: 'err.charmAlive' }
       g.actions.charmTarget = a.target
       s.acted = true
       break
 
     case 'witch': {
-      if (step !== 'witch' || !amActor || s.k !== 'night' || s.acted) return '現在不能用藥。'
+      if (step !== 'witch' || !amActor || s.k !== 'night' || s.acted) return { k: 'err.noWitch' }
       const save = a.save === true
-      if (save && !witchCanSave(g, you)) return '現在不能使用解藥。'
+      if (save && !witchCanSave(g, you)) return { k: 'err.noAntidote' }
       if (a.poison !== null) {
-        if (!g.witchStock.poison) return '毒藥已經用掉了。'
-        if (save && g.options.witchNoDoubleSameNight) return '同一晚不能同時使用解藥和毒藥。'
-        if (!isAliveId(g, a.poison)) return '只能毒存活的玩家。'
+        if (!g.witchStock.poison) return { k: 'err.poisonUsed' }
+        if (save && g.options.witchNoDoubleSameNight) return { k: 'err.noDouble' }
+        if (!isAliveId(g, a.poison)) return { k: 'err.poisonAlive' }
       }
       g.actions.witchSave = save
       g.actions.witchPoison = a.poison
@@ -562,39 +564,42 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
     }
 
     case 'seer': {
-      if (step !== 'seer' || !amActor || s.k !== 'night' || s.acted) return '現在不能查驗。'
+      if (step !== 'seer' || !amActor || s.k !== 'night' || s.acted) return { k: 'err.noSeer' }
       const target = byId(g, a.target)
-      if (!target?.alive || target.id === you) return '只能查驗其他存活的玩家。'
+      if (!target?.alive || target.id === you) return { k: 'err.seerAlive' }
       g.actions.seerTarget = target.id
       s.acted = true
       const wolf = seerSeesWolf(g.players, target)
-      secret(g, you, `第 ${g.night} 夜查驗：${target.name} 是${wolf ? '狼人' : '好人'}。`)
+      secret(g, you, {
+        k: wolf ? 'secret.seerWolf' : 'secret.seerGood',
+        p: { n: g.night, name: target.name },
+      })
       break
     }
 
     case 'shoot':
-      if (s.k !== 'hunter' || s.id !== you) return '現在不能開槍。'
-      if (a.target !== null && !isAliveId(g, a.target)) return '只能帶走存活的玩家。'
+      if (s.k !== 'hunter' || s.id !== you) return { k: 'err.noShoot' }
+      if (a.target !== null && !isAliveId(g, a.target)) return { k: 'err.shootAlive' }
       shoot(g, you, a.target, now)
       break
 
     case 'done':
       if (s.k === 'lastWords' && s.id === you) proceed(g, now)
       else if (s.k === 'speech' && s.order[s.index] === you) advance(g, now, rng)
-      else return '現在不是你發言。'
+      else return { k: 'err.notYourTurn' }
       break
 
     case 'vote':
-      if (s.k !== 'vote' || !s.voters.includes(you)) return '你現在不能投票。'
-      if (a.target !== null && !s.candidates.includes(a.target)) return '只能投給候選的玩家。'
+      if (s.k !== 'vote' || !s.voters.includes(you)) return { k: 'err.noVote' }
+      if (a.target !== null && !s.candidates.includes(a.target)) return { k: 'err.voteCandidate' }
       s.ballots[you] = a.target
       break
 
     case 'detonate': {
       if ((s.k !== 'speech' && s.k !== 'vote') || !me.alive || !canDetonate(me))
-        return '現在不能自爆。'
+        return { k: 'err.noDetonate' }
       const take = me.role === 'whiteWolfKing' ? a.take : null
-      if (take !== null && (take === you || !isAliveId(g, take))) return '只能帶走其他存活的玩家。'
+      if (take !== null && (take === you || !isAliveId(g, take))) return { k: 'err.takeOther' }
       g.flow = 'event'
       g.lastWords = []
       const seeds: DeathSeed[] = [{ id: you, cause: 'whiteWolfKing' }]
@@ -602,8 +607,11 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
       const outcome = kill(g, seeds)
       g.log.push(
         take === null
-          ? `${seatName(me)} 自爆。${alsoOut(g, outcome.died, [you])}`
-          : `${seatName(me)} 自爆，帶走了 ${nameOf(g, take)}。${alsoOut(g, outcome.died, [you, take])}`,
+          ? [{ k: 'log.detonate', p: { name: seatName(me) } }, alsoOut(g, outcome.died, [you])]
+          : [
+              { k: 'log.detonateTake', p: { name: seatName(me), target: nameOf(g, take) } },
+              alsoOut(g, outcome.died, [you, take]),
+            ],
       )
       proceed(g, now)
       break
@@ -611,28 +619,29 @@ export function act(g: GameState, you: number, a: Action, now: number, rng: Rng)
 
     case 'duel': {
       if ((s.k !== 'speech' && s.k !== 'vote') || !me.alive || me.role !== 'knight') {
-        return '現在不能決鬥。'
+        return { k: 'err.noDuel' }
       }
-      if (g.knightDueled) return '騎士每局只能決鬥一次。'
+      if (g.knightDueled) return { k: 'err.duelOnce' }
       const target = byId(g, a.target)
-      if (!target?.alive || target.id === you) return '只能和其他存活的玩家決鬥。'
+      if (!target?.alive || target.id === you) return { k: 'err.duelOther' }
       g.knightDueled = true
       g.flow = 'event'
       g.lastWords = []
       const wolf = isWolfTeam(target)
       const loser = wolf ? target.id : you
       const outcome = kill(g, [{ id: loser, cause: 'knight' }])
-      g.log.push(
+      g.log.push([
         wolf
-          ? `騎士決鬥成功，${seatName(target)} 是狼人，出局。${alsoOut(g, outcome.died, [loser])}`
-          : `騎士決鬥失敗，${seatName(target)} 是好人，騎士 ${seatName(me)} 出局。${alsoOut(g, outcome.died, [loser])}`,
-      )
+          ? { k: 'log.duelWin', p: { target: seatName(target) } }
+          : { k: 'log.duelLose', p: { target: seatName(target), name: seatName(me) } },
+        alsoOut(g, outcome.died, [loser]),
+      ])
       proceed(g, now)
       break
     }
 
     default:
-      return '未知的操作。'
+      return { k: 'err.unknown' }
   }
   tick(g, now, rng)
   return null
@@ -688,14 +697,14 @@ export interface GameView {
   stage: StageView
   deadline: number | null
   players: PlayerView[]
-  log: string[]
+  log: Msg[]
   votes: VoteRecord[]
-  me: { role: RoleKey; alive: boolean; secrets: string[] }
+  me: { role: RoleKey; alive: boolean; secrets: Msg[] }
   prompt: Prompt | null
   acted: boolean
   events: DayEvents
   winner: Winner
-  winReason: string
+  winReason: Msg
   observer: boolean
   watch: {
     step: NightStepId | null

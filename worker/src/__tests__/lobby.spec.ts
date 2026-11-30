@@ -18,11 +18,12 @@ describe('加入房間', () => {
   it('空白名字改用預設名字，過長的名字會截斷', () => {
     const state = room(0)
     expect((join(state, '   ', 'a') as Seat).name).toBe('玩家1')
+    expect((join(state, '', 'c', 'Player ') as Seat).name).toBe('Player 2')
     expect((join(state, '一二三四五六七八九十十一', 'b') as Seat).name).toBe('一二三四五六七八九十')
   })
 
   it('人數已滿時不能加入', () => {
-    expect(typeof join(room(MAX_PLAYERS), 'X', 'x')).toBe('string')
+    expect(join(room(MAX_PLAYERS), 'X', 'x')).toEqual({ k: 'err.roomFull', p: { n: MAX_PLAYERS } })
   })
 
   it('加入後可以改名，空白改回預設名字，開局後不能改', () => {
@@ -32,7 +33,7 @@ describe('加入房間', () => {
     rename(state, 2, ' ')
     expect(state.seats[1].name).toBe('玩家2')
     state.game = {} as never
-    expect(typeof rename(state, 2, 'X')).toBe('string')
+    expect(rename(state, 2, 'X')).toEqual({ k: 'err.renameStarted' })
   })
 
   it('用 token 可以回到原座位', () => {

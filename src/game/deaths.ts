@@ -1,4 +1,4 @@
-import type { DeathCause, GameOptions, Player } from './types'
+import type { DeathCause, GameOptions, MsgObj, Player } from './types'
 import type { DeathSeed } from './resolve'
 
 export interface PendingAbility {
@@ -8,7 +8,7 @@ export interface PendingAbility {
 
 export interface DeathContext {
   opts: GameOptions
-  dayLabel: string
+  dayLabel: MsgObj
   lovers: [number, number] | null
   charmed: number | null
   wolfBeautyId: number | null

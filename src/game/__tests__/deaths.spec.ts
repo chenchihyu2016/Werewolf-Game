@@ -5,7 +5,7 @@ import type { GameOptions } from '../types'
 
 const ctx = (over: Partial<DeathContext> = {}, o: GameOptions = opts()): DeathContext => ({
   opts: o,
-  dayLabel: '第 1 夜',
+  dayLabel: { k: 'nightLabel', p: { n: 1 } },
   lovers: null,
   charmed: null,
   wolfBeautyId: null,
@@ -18,7 +18,7 @@ describe('applyDeaths', () => {
     applyDeaths(ps, [{ id: 2, cause: 'wolf' }], ctx())
     expect(ps[1].alive).toBe(false)
     expect(ps[1].cause).toBe('wolf')
-    expect(ps[1].deadOn).toBe('第 1 夜')
+    expect(ps[1].deadOn).toEqual({ k: 'nightLabel', p: { n: 1 } })
   })
 
   it('獵人被刀時回報待開槍', () => {

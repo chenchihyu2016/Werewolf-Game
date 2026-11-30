@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
-import type { GameOptions, Player, RoleKey, Winner } from '../game/types'
+import { computed, ref, shallowRef, watch } from 'vue'
+import type { GameOptions, Msg, MsgObj, Player, RoleKey, Winner } from '../game/types'
 import { DEFAULT_OPTIONS } from '../game/types'
 import { BOARDS, countsTotal } from '../game/presets'
 import { ROLES, canDetonate } from '../game/roles'
@@ -16,13 +16,15 @@ import { checkWin, forcedNightWin, winReason } from '../game/win'
 import { bearGrowls } from '../game/bear'
 import { dawnLine as dawnLineOf, nightScript } from '../game/lines'
 import { seatName, speechAnchor as anchorSpeech, speechOrder as orderSpeech } from '../game/speech'
+import { t } from '../i18n'
 
 const SESSION_KEY = 'werewolf-judge:session'
 
 export type Phase = 'setup' | 'deal' | 'night' | 'day' | 'result'
 export type DayStep = 'reveal' | 'idiot' | 'dusk' | 'hunter' | 'speech' | 'vote'
 
-const defaultNames = (n: number) => Array.from({ length: n }, (_, i) => `玩家${i + 1}`)
+const defaultNames = (n: number) =>
+  Array.from({ length: n }, (_, i) => t('defaultName', { n: i + 1 }))
 
 function shuffle<T>(input: T[]): T[] {
   const arr = [...input]
@@ -67,10 +69,10 @@ export const useGameStore = defineStore('game', () => {
   const voteTarget = ref<number | null>(null)
   const voteChosen = ref(false)
   const lastVotedOut = ref<number | null>(null)
-  const duskLine = ref('')
+  const duskLine = shallowRef<Msg>('')
 
   const winner = ref<Winner>(null)
-  const winReasonText = ref('')
+  const winReasonText = shallowRef<Msg>('')
   const mvpPick = ref<number | null>(null)
   const mvpTag = ref<string | null>(null)
 
@@ -201,7 +203,7 @@ export const useGameStore = defineStore('game', () => {
   const currentScript = computed(() => nightScript(nightSteps.value, nightStepIndex.value))
   const byId = (id: number | null) =>
     id === null ? null : (players.value.find((p) => p.id === id) ?? null)
-  const nameOf = (id: number | null) => {
+  const nameOf = (id: number | null): Msg => {
     const p = byId(id)
     return p ? seatName(p) : '—'
   }
@@ -251,7 +253,7 @@ export const useGameStore = defineStore('game', () => {
     players.value = names.value.slice(0, playerCount.value).map((name, i) => ({
       id: i + 1,
       seat: i + 1,
-      name: name.trim() || `玩家${i + 1}`,
+      name: name.trim() || t('defaultName', { n: i + 1 }),
       role: shuffled[i],
       alive: true,
       cause: null,
@@ -342,7 +344,11 @@ export const useGameStore = defineStore('game', () => {
     lastVotedOut.value = null
 
     const seeds = resolveNightSeeds(nightActions.value, options.value)
-    const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 夜`))
+    const outcome = applyDeaths(
+      players.value,
+      seeds,
+      deathCtx({ k: 'nightLabel', p: { n: night.value } }),
+    )
 
     dayDeaths.value = outcome.died
     idiotRevealedToday.value = outcome.idiotRevealed
@@ -404,7 +410,7 @@ export const useGameStore = defineStore('game', () => {
     if (targetId !== null) {
       const outcome = applyDeaths(players.value, [{ id: targetId, cause: 'hunter' }], {
         opts: options.value,
-        dayLabel: `第 ${night.value} 天`,
+        dayLabel: { k: 'dayLabel', p: { n: night.value } },
         lovers: lovers.value,
         charmed: charmed.value,
         wolfBeautyId: players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null,
@@ -458,7 +464,7 @@ export const useGameStore = defineStore('game', () => {
     if (voteTarget.value !== null) {
       const outcome = applyDeaths(players.value, [{ id: voteTarget.value, cause: 'vote' }], {
         opts: options.value,
-        dayLabel: `第 ${night.value} 天`,
+        dayLabel: { k: 'dayLabel', p: { n: night.value } },
         lovers: lovers.value,
         charmed: charmed.value,
         wolfBeautyId: players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null,
@@ -496,7 +502,11 @@ export const useGameStore = defineStore('game', () => {
     if (self.role === 'whiteWolfKing' && takeId !== null) {
       seeds.push({ id: takeId, cause: 'whiteWolfKing' as const })
     }
-    const outcome = applyDeaths(players.value, seeds, deathCtx(`第 ${night.value} 天`))
+    const outcome = applyDeaths(
+      players.value,
+      seeds,
+      deathCtx({ k: 'dayLabel', p: { n: night.value } }),
+    )
     dayDeaths.value = [...dayDeaths.value, ...outcome.died]
     pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
     if (!settleOrContinue(true)) {
@@ -515,7 +525,7 @@ export const useGameStore = defineStore('game', () => {
     const outcome = applyDeaths(
       players.value,
       [{ id: loser, cause: 'knight' }],
-      deathCtx(`第 ${night.value} 天`),
+      deathCtx({ k: 'dayLabel', p: { n: night.value } }),
     )
     dayDeaths.value = [...dayDeaths.value, ...outcome.died]
     pendingHunters.value = [...pendingHunters.value, ...outcome.pending.map((a) => a.playerId)]
@@ -528,7 +538,7 @@ export const useGameStore = defineStore('game', () => {
 
   // Day-ending announcements stop on 'dusk' instead of going straight to night: on iPhone a line
   // was never heard when night (and its music) started at the same moment it was spoken.
-  function setDuskLine(line: string) {
+  function setDuskLine(line: Msg) {
     duskLine.value = line
     persist()
   }
@@ -566,11 +576,11 @@ export const useGameStore = defineStore('game', () => {
     persist()
   }
 
-  const roleName = (role: RoleKey) => ROLES[role].name
+  const roleName = (role: RoleKey) => t(`roles.${role}.name`)
 
   const wolfBeautyId = () => players.value.find((p) => p.role === 'wolfBeauty')?.id ?? null
 
-  const deathCtx = (label: string) => ({
+  const deathCtx = (label: MsgObj) => ({
     opts: options.value,
     dayLabel: label,
     lovers: lovers.value,

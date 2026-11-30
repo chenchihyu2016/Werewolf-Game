@@ -7,6 +7,7 @@ import { countsTotal, MIN_PLAYERS } from '../game/presets'
 import { useRoom } from '../composables/useRoom'
 import { setVoiceVolume, useSpeech } from '../composables/useSpeech'
 import { setMusicVolume } from '../composables/useHowl'
+import { t, toggleLocale } from '../i18n'
 import BottomBar from '../components/BottomBar.vue'
 import LobbyConfig from './room/LobbyConfig.vue'
 import GamePanel from './room/GamePanel.vue'
@@ -102,7 +103,7 @@ function dragOver(e: PointerEvent) {
 }
 
 function rename(e: Event) {
-  send({ t: 'rename', name: (e.target as HTMLInputElement).value })
+  send({ t: 'rename', name: (e.target as HTMLInputElement).value, fallback: t('namePrefix') })
 }
 
 function endDrag() {
@@ -122,48 +123,51 @@ function endDrag() {
       @send="send"
       @audio="audioOpen = true"
     />
-    <p v-if="!connected" class="tiny warn">連線中斷，正在重新連線…</p>
-    <p v-if="error" class="tiny warn">{{ error }}</p>
+    <p v-if="!connected" class="tiny warn">{{ $t('room.reconnecting') }}</p>
+    <p v-if="error" class="tiny warn">{{ $t(error) }}</p>
   </main>
 
   <main v-else class="app-shell">
     <header class="head">
-      <p class="eyebrow">房號</p>
+      <p class="eyebrow">{{ $t('home.code') }}</p>
       <h1 class="code">{{ code }}</h1>
       <button v-if="view" class="btn ghost spaced" @click="audioOpen = true">
-        音量：語音 {{ audio.voice }}・配樂 {{ audio.music }}
+        {{ $t('room.volume', { voice: audio.voice, music: audio.music }) }}
       </button>
-      <p v-if="!connected && !gone" class="tiny warn">連線中斷，正在重新連線…</p>
+      <button class="btn ghost spaced" @click="toggleLocale()">{{ $t('switchLang') }}</button>
+      <p v-if="!connected && !gone" class="tiny warn">{{ $t('room.reconnecting') }}</p>
     </header>
 
     <section v-if="gone" class="card">
-      <p class="muted">{{ error || '這個房間已經不存在。' }}</p>
-      <RouterLink class="btn spaced" to="/">回首頁</RouterLink>
+      <p class="muted">{{ error ? $t(error) : $t('room.gone') }}</p>
+      <RouterLink class="btn spaced" to="/">{{ $t('room.home') }}</RouterLink>
     </section>
 
     <section v-else-if="!view" class="card">
-      <p class="eyebrow">加入房間</p>
+      <p class="eyebrow">{{ $t('home.join') }}</p>
       <input
         v-model="name"
         class="name"
         type="text"
         :maxlength="NAME_MAX"
-        placeholder="你的名字"
-        aria-label="你的名字"
+        :placeholder="$t('room.yourName')"
+        :aria-label="$t('room.yourName')"
         @keydown.enter="!$event.isComposing && join(name)"
       />
-      <p v-if="error" class="tiny warn">{{ error }}</p>
-      <button class="btn primary spaced" :disabled="!connected" @click="join(name)">加入</button>
+      <p v-if="error" class="tiny warn">{{ $t(error) }}</p>
+      <button class="btn primary spaced" :disabled="!connected" @click="join(name)">
+        {{ $t('room.join') }}
+      </button>
     </section>
 
     <section v-else-if="isHost" class="card invite">
-      <img v-if="qr" class="qr" :src="qr" alt="加入房間的 QR Code" />
-      <p class="tiny">掃描 QR Code，或在首頁輸入房號 {{ code }} 加入。</p>
+      <img v-if="qr" class="qr" :src="qr" :alt="$t('room.qrAlt')" />
+      <p class="tiny">{{ $t('room.qrNote', { code }) }}</p>
     </section>
 
     <section v-if="view" class="card">
-      <p class="eyebrow">玩家（{{ view.seats.length }}）</p>
-      <p v-if="isHost" class="tiny note">你是主持人。按住右側 ≡ 拖曳可調整座位。</p>
+      <p class="eyebrow">{{ $t('room.players', { n: view.seats.length }) }}</p>
+      <p v-if="isHost" class="tiny note">{{ $t('room.hostNote') }}</p>
       <div class="seats">
         <div
           v-for="(s, i) in seats"
@@ -180,26 +184,26 @@ function endDrag() {
               type="text"
               :value="s.name"
               :maxlength="NAME_MAX"
-              aria-label="你的名字"
+              :aria-label="$t('room.yourName')"
               @change="rename"
             />
             <template v-else>{{ s.name }}</template>
-            <span v-if="s.id === view.you" class="tag">你</span>
-            <span v-if="s.id === view.hostId" class="tag host">主持</span>
+            <span v-if="s.id === view.you" class="tag">{{ $t('room.you') }}</span>
+            <span v-if="s.id === view.hostId" class="tag host">{{ $t('room.host') }}</span>
           </span>
-          <span v-if="!s.online" class="tiny">離線</span>
+          <span v-if="!s.online" class="tiny">{{ $t('room.offline') }}</span>
           <template v-if="isHost">
             <button
               v-if="s.id !== view.you && s.online"
               class="pass"
               @click="send({ t: 'host', id: s.id })"
             >
-              設為主持
+              {{ $t('room.makeHost') }}
             </button>
             <button
               v-if="s.id !== view.you"
               class="kick"
-              :aria-label="`移除 ${s.name}`"
+              :aria-label="$t('room.remove', { name: s.name })"
               @click="send({ t: 'kick', id: s.id })"
             >
               ×
@@ -218,7 +222,7 @@ function endDrag() {
           </template>
         </div>
       </div>
-      <p v-if="error" class="tiny warn">{{ error }}</p>
+      <p v-if="error" class="tiny warn">{{ $t(error) }}</p>
     </section>
 
     <div v-if="view" class="config">
@@ -227,31 +231,31 @@ function endDrag() {
 
     <BottomBar v-if="view">
       <button v-if="isHost" class="btn primary" :disabled="!canStart" @click="send({ t: 'start' })">
-        開始第 {{ view.round }} 局・發牌
+        {{ $t('setup.start', { n: view.round }) }}
       </button>
-      <p v-else class="tiny wait">等待主持人開始遊戲…</p>
+      <p v-else class="tiny wait">{{ $t('room.waitHost') }}</p>
     </BottomBar>
   </main>
 
   <div v-if="audioOpen" class="scrim" @click.self="audioOpen = false">
     <div class="sheet">
-      <h2>這支手機的音量</h2>
-      <p class="tiny">
-        每支手機各自調整。大家在同一個場地時，可以只留一支手機開聲音，避免聲音重疊。
-      </p>
+      <h2>{{ $t('room.phoneVolume') }}</h2>
+      <p class="tiny">{{ $t('room.phoneVolumeNote') }}</p>
       <label class="vol">
-        <span>語音</span>
+        <span>{{ $t('top.voice') }}</span>
         <input v-model.number="audio.voice" type="range" min="0" max="100" step="5" />
         <span class="num">{{ audio.voice }}</span>
       </label>
       <label class="vol">
-        <span>配樂</span>
+        <span>{{ $t('top.music') }}</span>
         <input v-model.number="audio.music" type="range" min="0" max="100" step="5" />
         <span class="num">{{ audio.music }}</span>
       </label>
       <div class="btn-row">
-        <button class="btn ghost" @click="say('天黑請閉眼。', audio.voice > 0)">試聽語音</button>
-        <button class="btn" @click="audioOpen = false">完成</button>
+        <button class="btn ghost" @click="say('step.open.open', audio.voice > 0)">
+          {{ $t('room.testVoice') }}
+        </button>
+        <button class="btn" @click="audioOpen = false">{{ $t('common.done') }}</button>
       </div>
     </div>
   </div>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ROLES, ROLE_ORDER } from '../../game/roles'
-import { BOARDS, MIN_PLAYERS, TIER_LABEL, countsTotal } from '../../game/presets'
+import { ROLE_ORDER } from '../../game/roles'
+import { BOARDS, MIN_PLAYERS, countsTotal } from '../../game/presets'
 import type { GameOptions, RoleKey, SpeechMode } from '../../game/types'
 import type { ClientMessage, RoomView } from '../../../worker/src/lobby'
 import OptionToggle from '../../components/OptionToggle.vue'
+import { t } from '../../i18n'
 
 const props = defineProps<{ view: RoomView; isHost: boolean }>()
 const emit = defineEmits<{ send: [msg: ClientMessage] }>()
@@ -18,8 +19,8 @@ const roles = computed(() =>
 )
 const summary = computed(() =>
   ROLE_ORDER.filter((r) => (props.view.counts[r] ?? 0) > 0)
-    .map((r) => `${ROLES[r].name}×${props.view.counts[r]}`)
-    .join('、'),
+    .map((r) => `${t(`roles.${r}.name`)}×${props.view.counts[r]}`)
+    .join(t('list')),
 )
 
 function push(
@@ -44,47 +45,24 @@ function setOption<K extends keyof GameOptions>(key: K, value: GameOptions[K]) {
   push(props.view.boardId, props.view.counts, { [key]: value })
 }
 
-const speechModes: { value: SpeechMode; label: string }[] = [
-  { value: 'none', label: '不計時' },
-  { value: 'countdown', label: '倒數' },
-  { value: 'stopwatch', label: '碼表' },
+const speechModes: SpeechMode[] = ['none', 'countdown', 'stopwatch']
+const limits = ['nightSeconds', 'voteSeconds'] as const
+const toggles: (keyof GameOptions)[] = [
+  'sameGuardSameSaveDies',
+  'witchSelfSaveFirstNightOnly',
+  'witchNoDoubleSameNight',
+  'hunterBlockedByPoison',
+  'callDeadRoles',
 ]
-
-const limits: { key: 'nightSeconds' | 'voteSeconds'; label: string }[] = [
-  { key: 'nightSeconds', label: '夜晚行動時限' },
-  { key: 'voteSeconds', label: '投票時限' },
-]
-
-const toggles: { key: keyof GameOptions; title: string; desc: string }[] = [
-  {
-    key: 'sameGuardSameSaveDies',
-    title: '同守同救則死亡',
-    desc: '守衛守護與女巫解藥同時作用在同一人時，該玩家仍然死亡。',
-  },
-  {
-    key: 'witchSelfSaveFirstNightOnly',
-    title: '女巫僅首夜可自救',
-    desc: '第二夜之後，女巫不能用解藥救自己。',
-  },
-  {
-    key: 'witchNoDoubleSameNight',
-    title: '女巫同夜不可雙藥',
-    desc: '同一晚使用解藥後就不能再下毒。',
-  },
-  { key: 'hunterBlockedByPoison', title: '獵人被毒不可開槍', desc: '被女巫毒死時無法發動技能。' },
-  {
-    key: 'callDeadRoles',
-    title: '已出局角色照常呼叫',
-    desc: '即使該角色已出局，夜晚仍照流程念到他。',
-  },
-]
+const toggleDesc = (key: keyof GameOptions) =>
+  key === 'callDeadRoles' ? 'opt.callDeadRoles.descShort' : `opt.${key}.desc`
 </script>
 
 <template>
   <section class="card">
-    <p class="eyebrow">板子</p>
+    <p class="eyebrow">{{ $t('lobby.board') }}</p>
     <p v-if="n < MIN_PLAYERS" class="tiny">
-      至少要 {{ MIN_PLAYERS }} 人才能開局，目前 {{ n }} 人。
+      {{ $t('lobby.needPlayers', { min: MIN_PLAYERS, n }) }}
     </p>
     <template v-else-if="isHost">
       <div class="boards">
@@ -95,12 +73,12 @@ const toggles: { key: keyof GameOptions; title: string; desc: string }[] = [
           :class="{ sel: b.id === view.boardId }"
           @click="applyBoard(b.id)"
         >
-          <b>{{ b.label }}</b>
-          <span class="tier">{{ TIER_LABEL[b.tier] }}</span>
+          <b>{{ $t(`boards.${b.id}.label`) }}</b>
+          <span class="tier">{{ $t(`tier.${b.tier}`) }}</span>
         </button>
       </div>
       <div v-for="role in roles" :key="role" class="line">
-        <span class="nm">{{ ROLES[role].name }}</span>
+        <span class="nm">{{ $t(`roles.${role}.name`) }}</span>
         <span class="stepper">
           <button :disabled="(view.counts[role] ?? 0) <= 0" @click="adjust(role, -1)">−</button>
           <span class="val">{{ view.counts[role] ?? 0 }}</span>
@@ -108,33 +86,33 @@ const toggles: { key: keyof GameOptions; title: string; desc: string }[] = [
         </span>
       </div>
       <button class="btn ghost more" @click="showAll = !showAll">
-        {{ showAll ? '只顯示這局用到的角色' : '更多角色' }}
+        {{ showAll ? $t('setup.usedOnly') : $t('lobby.moreRoles') }}
       </button>
     </template>
-    <p v-else class="muted no-m">{{ summary || '主持人尚未選擇板子。' }}</p>
+    <p v-else class="muted no-m">{{ summary || $t('lobby.noBoard') }}</p>
     <p v-if="n >= MIN_PLAYERS" class="tiny total" :class="{ warn: total !== n }">
-      角色合計 {{ total }} / {{ n }} 人{{ total !== n ? '，數量不符無法開局' : '' }}
+      {{ $t('lobby.total', { total, n }) }}{{ total !== n ? $t('lobby.mismatch') : '' }}
     </p>
   </section>
 
   <section v-if="isHost" class="card">
-    <p class="eyebrow">規則</p>
+    <p class="eyebrow">{{ $t('lobby.rules') }}</p>
     <OptionToggle
-      title="屠邊獲勝"
-      desc="狼人殺光所有神職、或殺光所有平民即獲勝。關閉則為屠城。"
+      :title="$t('opt.winMode.title')"
+      :desc="$t('opt.winMode.descShort')"
       :model-value="view.options.winMode === 'side'"
       @update:model-value="setOption('winMode', $event ? 'side' : 'all')"
     />
     <OptionToggle
-      v-for="t in toggles"
-      :key="t.key"
-      :title="t.title"
-      :desc="t.desc"
-      :model-value="view.options[t.key] as boolean"
-      @update:model-value="setOption(t.key, $event)"
+      v-for="key in toggles"
+      :key="key"
+      :title="$t(`opt.${key}.title`)"
+      :desc="$t(toggleDesc(key))"
+      :model-value="view.options[key] as boolean"
+      @update:model-value="setOption(key, $event)"
     />
     <div class="line">
-      <span class="nm">神職最短秒數</span>
+      <span class="nm">{{ $t('opt.godMinSeconds.title') }}</span>
       <span class="stepper">
         <button @click="setOption('godMinSeconds', Math.max(10, view.options.godMinSeconds - 1))">
           −
@@ -145,37 +123,35 @@ const toggles: { key: keyof GameOptions; title: string; desc: string }[] = [
         </button>
       </span>
     </div>
-    <div v-for="t in limits" :key="t.key" class="line">
-      <span class="nm">{{ t.label }}</span>
+    <div v-for="key in limits" :key="key" class="line">
+      <span class="nm">{{ $t(`opt.${key}`) }}</span>
       <span class="stepper">
         <button
-          :disabled="view.options[t.key] <= 0"
-          @click="setOption(t.key, Math.max(0, view.options[t.key] - 15))"
+          :disabled="view.options[key] <= 0"
+          @click="setOption(key, Math.max(0, view.options[key] - 15))"
         >
           −
         </button>
-        <span class="val wide">{{ view.options[t.key] || '不限' }}</span>
-        <button @click="setOption(t.key, Math.min(300, view.options[t.key] + 15))">+</button>
+        <span class="val wide">{{ view.options[key] || $t('lobby.noLimit') }}</span>
+        <button @click="setOption(key, Math.min(300, view.options[key] + 15))">+</button>
       </span>
     </div>
-    <p class="tiny">
-      時限以秒計。時間到時，沒操作的人視為放棄（投票算棄票）。不限時則等所有人操作，或由主持人強制下一步。
-    </p>
+    <p class="tiny">{{ $t('lobby.limitNote') }}</p>
     <div class="line">
-      <span class="nm">發言計時</span>
+      <span class="nm">{{ $t('opt.speechMode.title') }}</span>
       <div class="segmented">
         <button
           v-for="m in speechModes"
-          :key="m.value"
-          :class="{ sel: view.options.speechMode === m.value }"
-          @click="setOption('speechMode', m.value)"
+          :key="m"
+          :class="{ sel: view.options.speechMode === m }"
+          @click="setOption('speechMode', m)"
         >
-          {{ m.label }}
+          {{ $t(`opt.speechMode.${m}`) }}
         </button>
       </div>
     </div>
     <div v-if="view.options.speechMode === 'countdown'" class="line">
-      <span class="nm">每人秒數</span>
+      <span class="nm">{{ $t('opt.speechSeconds') }}</span>
       <span class="stepper">
         <button @click="setOption('speechSeconds', Math.max(30, view.options.speechSeconds - 15))">
           −

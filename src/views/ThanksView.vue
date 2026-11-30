@@ -5,8 +5,8 @@ import { RouterLink } from 'vue-router'
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" to="/">← 回首頁</RouterLink>
-      <h1>感謝誌</h1>
+      <RouterLink class="back" to="/">{{ $t('nav.home') }}</RouterLink>
+      <h1>{{ $t('nav.thanks') }}</h1>
     </header>
   </main>
 </template>

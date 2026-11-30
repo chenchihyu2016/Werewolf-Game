@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useGameStore } from '../game'
 import { mk } from '../../game/__tests__/helpers'
 import type { RoleKey } from '../../game/types'
+import { translate } from '../../i18n'
 
 function setup(roles: RoleKey[]) {
   const game = useGameStore()
@@ -174,6 +175,6 @@ describe('提前結束', () => {
     game.endDusk()
     expect(game.phase).toBe('result')
     expect(game.winner).toBe('wolf')
-    expect(game.winReasonText).toContain('提前結束')
+    expect(translate('zh-TW', game.winReasonText)).toContain('提前結束')
   })
 })

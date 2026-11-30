@@ -16,6 +16,9 @@ export type RoleKey =
 
 export type Team = 'good' | 'wolf'
 
+export type MsgObj = { k: string; p?: Record<string, unknown> }
+export type Msg = string | MsgObj | Msg[]
+
 export type DeathCause =
   'wolf' | 'poison' | 'vote' | 'hunter' | 'knight' | 'whiteWolfKing' | 'lover' | 'charm'
 
@@ -26,7 +29,7 @@ export interface Player {
   role: RoleKey
   alive: boolean
   cause: DeathCause | null
-  deadOn: string | null
+  deadOn: MsgObj | null
   canVote: boolean
   idiotRevealed: boolean
 }

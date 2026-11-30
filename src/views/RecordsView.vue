@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useRecordsStore } from '../stores/records'
+import { ROLES } from '../game/roles'
 
 const records = useRecordsStore()
 const confirming = ref(false)
@@ -17,49 +18,47 @@ const backTo = (window.history.state?.back as string | undefined) ?? '/'
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
-      <h1>MVP 紀錄</h1>
+      <RouterLink class="back" :to="backTo">{{ $t('nav.back') }}</RouterLink>
+      <h1>{{ $t('nav.records') }}</h1>
     </header>
 
     <section v-if="records.list.length === 0" class="card">
-      <p class="muted no-m">還沒有紀錄。每局結束選出 MVP 後就會出現在這裡。</p>
+      <p class="muted no-m">{{ $t('records.empty') }}</p>
     </section>
 
     <template v-else>
       <section class="card">
-        <p class="eyebrow">本次聚會</p>
-        <p class="muted no-m">共 {{ records.list.length }} 局</p>
+        <p class="eyebrow">{{ $t('records.session') }}</p>
+        <p class="muted no-m">{{ $t('records.total', { n: records.list.length }) }}</p>
         <div class="board">
           <div v-for="row in records.leaderboard" :key="row.name" class="row">
             <span class="nm">{{ row.name }}</span>
-            <span class="count">{{ row.count }} 次</span>
+            <span class="count">{{ $t('records.times', { n: row.count }) }}</span>
           </div>
         </div>
       </section>
 
       <section class="card spaced">
-        <p class="eyebrow">逐局紀錄</p>
+        <p class="eyebrow">{{ $t('records.perGame') }}</p>
         <div v-for="r in [...records.list].reverse()" :key="r.at" class="rec">
-          <span class="g">第 {{ r.round }} 局</span>
+          <span class="g">{{ $t('top.round', { n: r.round }) }}</span>
           <span class="nm">{{ r.name }}</span>
-          <span class="why">{{ r.role }}</span>
+          <span class="why">{{ r.role in ROLES ? $t(`roles.${r.role}.name`) : r.role }}</span>
         </div>
       </section>
 
       <section class="card spaced">
         <template v-if="!confirming">
-          <button class="btn danger" @click="confirming = true">結束聚會・清除所有紀錄</button>
+          <button class="btn danger" @click="confirming = true">{{ $t('records.clear') }}</button>
         </template>
         <template v-else>
-          <p class="muted">確定要清除全部 {{ records.list.length }} 筆紀錄嗎？無法復原。</p>
+          <p class="muted">{{ $t('records.clearAsk', { n: records.list.length }) }}</p>
           <div class="btn-row">
-            <button class="btn ghost" @click="confirming = false">取消</button>
-            <button class="btn danger" @click="clearAll()">確定清除</button>
+            <button class="btn ghost" @click="confirming = false">{{ $t('common.cancel') }}</button>
+            <button class="btn danger" @click="clearAll()">{{ $t('records.clearConfirm') }}</button>
           </div>
         </template>
-        <p class="tiny spaced">
-          紀錄存在這台裝置的瀏覽器裡，不會上傳。重新整理或不小心關掉分頁都不會消失。
-        </p>
+        <p class="tiny spaced">{{ $t('records.storage') }}</p>
       </section>
     </template>
   </main>

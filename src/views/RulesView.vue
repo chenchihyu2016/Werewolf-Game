@@ -4,14 +4,11 @@ import { RouterLink } from 'vue-router'
 import { useGameStore } from '../stores/game'
 import { ROLES, ROLE_ORDER } from '../game/roles'
 import type { RoleKey } from '../game/types'
+import { t, tm } from '../i18n'
 
 const game = useGameStore()
 
-const tiers: { key: 'core' | 'advanced' | 'expert'; label: string; note: string }[] = [
-  { key: 'core', label: '核心角色', note: '新手局只會用到這六種。' },
-  { key: 'advanced', label: '進階角色', note: '玩過一兩輪之後再加。' },
-  { key: 'expert', label: '高階角色', note: '規則交互較多，建議全場都熟悉後再開。' },
-]
+const tiers = ['core', 'advanced', 'expert'] as const
 
 const byTier = (tier: string) => ROLE_ORDER.filter((r: RoleKey) => ROLES[r].tier === tier)
 
@@ -37,9 +34,7 @@ function togglePin(role: RoleKey) {
 }
 
 const winText = computed(() =>
-  game.options.winMode === 'side'
-    ? '屠邊：狼人殺光所有「神職」或殺光所有「平民」就獲勝；好人把狼人全部票出就獲勝。存活狼人數追平好人時，也算狼人獲勝。'
-    : '屠城：狼人要殺光所有好人才獲勝；好人把狼人全部票出就獲勝。存活狼人數追平好人時，也算狼人獲勝。',
+  t(game.options.winMode === 'side' ? 'rules.winSide' : 'rules.winAll'),
 )
 
 const backTo = (window.history.state?.back as string | undefined) ?? '/'
@@ -48,71 +43,77 @@ const backTo = (window.history.state?.back as string | undefined) ?? '/'
 <template>
   <main class="app-shell">
     <header class="head">
-      <RouterLink class="back" :to="backTo">← 返回</RouterLink>
-      <h1>角色與規則</h1>
-      <p class="muted">給第一次玩的人：你只要記住自己那一行就夠了。</p>
+      <RouterLink class="back" :to="backTo">{{ $t('nav.back') }}</RouterLink>
+      <h1>{{ $t('nav.rules') }}</h1>
+      <p class="muted">{{ $t('rules.intro') }}</p>
     </header>
 
     <section v-if="pinned" class="card spaced pinned-card">
-      <p class="eyebrow">我的角色</p>
+      <p class="eyebrow">{{ $t('rules.myRole') }}</p>
       <div class="role pinned">
         <div class="role-head">
-          <b :style="{ color: teamColor(pinned) }">{{ ROLES[pinned].name }}</b>
-          <button class="pin on" :aria-pressed="true" @click="togglePin(pinned)">取消釘選</button>
+          <b :style="{ color: teamColor(pinned) }">{{ $t(`roles.${pinned}.name`) }}</b>
+          <button class="pin on" :aria-pressed="true" @click="togglePin(pinned)">
+            {{ $t('rules.unpin') }}
+          </button>
         </div>
-        <p class="tiny">{{ ROLES[pinned].summary }}</p>
-        <p class="tiny strategy"><span>建議打法</span>{{ ROLES[pinned].strategy }}</p>
+        <p class="tiny">{{ $t(`roles.${pinned}.summary`) }}</p>
+        <p class="tiny strategy">
+          <span>{{ $t('rules.strategy') }}</span
+          >{{ $t(`roles.${pinned}.strategy`) }}
+        </p>
       </div>
     </section>
 
-    <section v-for="tier in tiers" :key="tier.key" class="card spaced">
-      <p class="eyebrow">{{ tier.label }}</p>
-      <p class="tiny tier-note">{{ tier.note }}</p>
+    <section v-for="tier in tiers" :key="tier" class="card spaced">
+      <p class="eyebrow">{{ $t(`rules.tier.${tier}`) }}</p>
+      <p class="tiny tier-note">{{ $t(`rules.tierNote.${tier}`) }}</p>
       <div
-        v-for="role in byTier(tier.key)"
+        v-for="role in byTier(tier)"
         :key="role"
         class="role"
         :class="{ pinned: pinned === role }"
       >
         <div class="role-head">
-          <b :style="{ color: teamColor(role) }">{{ ROLES[role].name }}</b>
+          <b :style="{ color: teamColor(role) }">{{ $t(`roles.${role}.name`) }}</b>
           <button
             class="pin"
             :class="{ on: pinned === role }"
             :aria-pressed="pinned === role"
             @click="togglePin(role)"
           >
-            {{ pinned === role ? '已釘選' : '釘選' }}
+            {{ pinned === role ? $t('rules.pinned') : $t('rules.pin') }}
           </button>
         </div>
-        <p class="tiny">{{ ROLES[role].summary }}</p>
-        <p class="tiny strategy"><span>建議打法</span>{{ ROLES[role].strategy }}</p>
+        <p class="tiny">{{ $t(`roles.${role}.summary`) }}</p>
+        <p class="tiny strategy">
+          <span>{{ $t('rules.strategy') }}</span
+          >{{ $t(`roles.${role}.strategy`) }}
+        </p>
       </div>
     </section>
 
-    <RouterLink class="btn ghost spaced" to="/glossary">專有名詞速查（倒鉤、衝鋒⋯）</RouterLink>
+    <RouterLink class="btn ghost spaced" to="/glossary">{{ $t('rules.glossaryLink') }}</RouterLink>
 
     <section class="card spaced">
-      <p class="eyebrow">一局的流程</p>
+      <p class="eyebrow">{{ $t('rules.flowTitle') }}</p>
       <p class="tiny">
-        夜晚：守衛守人 → 狼人殺人 → 女巫用藥 → 預言家查驗。<br />
-        白天：公布死訊 → 遺言（只有首夜死者）→ 輪流發言 → 投票放逐（放逐者有遺言）→ 進入下一夜。
+        {{ $t('rules.flowNight') }}<br />
+        {{ $t('rules.flowDay') }}
       </p>
     </section>
 
     <section class="card spaced">
-      <p class="eyebrow">怎麼樣算贏</p>
+      <p class="eyebrow">{{ $t('rules.winTitle') }}</p>
       <p class="tiny">{{ winText }}</p>
     </section>
 
     <section class="card spaced">
-      <p class="eyebrow">新手常見誤會</p>
+      <p class="eyebrow">{{ $t('rules.mythsTitle') }}</p>
       <p class="tiny">
-        ・被查驗成「好人」不代表是神職，平民也是好人。<br />
-        ・女巫的解藥只能救當晚被狼人刀的人，不能救被投票出局的人。<br />
-        ・獵人被女巫毒死時不能開槍。<br />
-        ・守衛不能連續兩晚守同一個人。<br />
-        ・白痴翻牌後仍然存活，但之後不能再投票。
+        <template v-for="(myth, i) in tm<string[]>('rules.myths')" :key="i">
+          <br v-if="i" />・{{ myth }}
+        </template>
       </p>
     </section>
   </main>

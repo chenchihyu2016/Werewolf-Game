@@ -25,7 +25,7 @@ export default {
         const res = await room.fetch(`https://room/init?code=${code}`)
         if (res.ok) return Response.json({ code }, { headers: CORS })
       }
-      return new Response('無法建立房間，請再試一次。', { status: 503, headers: CORS })
+      return new Response('err.createRoom', { status: 503, headers: CORS })
     }
 
     const ws = url.pathname.match(/^\/rooms\/([A-Za-z0-9]+)\/ws$/)

@@ -16,24 +16,24 @@ const teamColor = (role: keyof typeof ROLES) => {
 <template>
   <div class="scrim" @click.self="$emit('close')">
     <div class="sheet">
-      <h2>玩家名單</h2>
+      <h2>{{ $t('roster.title') }}</h2>
       <div class="chips">
         <span v-for="p in game.players" :key="p.id" class="chip" :class="{ dead: !p.alive }">
           {{ p.seat }}. {{ p.name }}
         </span>
       </div>
 
-      <p class="tiny reveal-note">身分只有法官能看。點一下下方區塊才會顯示，再點一下隱藏。</p>
-      <RevealCard prompt="點一下顯示所有身分">
+      <p class="tiny reveal-note">{{ $t('roster.note') }}</p>
+      <RevealCard :prompt="$t('roster.reveal')">
         <div class="chips">
           <span v-for="p in game.players" :key="p.id" class="chip" :class="{ dead: !p.alive }">
             {{ p.seat }}. {{ p.name }}
-            <b :style="{ color: teamColor(p.role) }">{{ ROLES[p.role].name }}</b>
+            <b :style="{ color: teamColor(p.role) }">{{ $t(`roles.${p.role}.name`) }}</b>
           </span>
         </div>
       </RevealCard>
 
-      <button class="btn" @click="$emit('close')">關閉</button>
+      <button class="btn" @click="$emit('close')">{{ $t('common.close') }}</button>
     </div>
   </div>
 </template>

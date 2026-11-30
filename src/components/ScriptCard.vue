@@ -1,14 +1,16 @@
 <script setup lang="ts">
-defineProps<{ line: string; hint?: string }>()
+import type { Msg } from '../game/types'
+
+defineProps<{ line: Msg; hint?: string }>()
 defineEmits<{ replay: [] }>()
 </script>
 
 <template>
   <div class="script">
-    <p class="line">{{ line }}</p>
+    <p class="line">{{ $t(line) }}</p>
     <div class="foot">
       <p v-if="hint" class="hint">{{ hint }}</p>
-      <button class="replay" @click="$emit('replay')">重播</button>
+      <button class="replay" @click="$emit('replay')">{{ $t('common.replay') }}</button>
     </div>
   </div>
 </template>

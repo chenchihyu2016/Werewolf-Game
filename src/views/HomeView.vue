@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useGameStore } from '../stores/game'
 import { createRoom } from '../composables/useRoom'
+import { t, toggleLocale } from '../i18n'
 
 const router = useRouter()
 const game = useGameStore()
@@ -16,9 +17,10 @@ async function newRoom() {
   try {
     await router.push(`/room/${await createRoom()}`)
   } catch (e) {
-    error.value = `無法建立房間：${(e as Error).message}${
-      import.meta.env.DEV ? '。本機開發時，請在另一個終端機執行 yarn dev:server。' : ''
-    }`
+    error.value = t('home.createFailed', {
+      reason: t((e as Error).message),
+      hint: import.meta.env.DEV ? t('home.devHint') : '',
+    })
   } finally {
     creating.value = false
   }
@@ -32,18 +34,21 @@ function joinRoom() {
 
 <template>
   <main class="app-shell">
+    <button class="btn ghost lang" @click="toggleLocale()">
+      {{ $t('switchLang') }}
+    </button>
     <div class="hero">
       <div class="moon" />
-      <h1>狼人殺</h1>
-      <p class="muted">一台裝置當法官，或每個人用自己的手機。</p>
+      <h1>{{ $t('app.title') }}</h1>
+      <p class="muted">{{ $t('home.tagline') }}</p>
     </div>
 
     <div class="stack">
       <section class="card">
-        <p class="eyebrow">多人連線</p>
-        <p class="tiny">每位玩家用自己的手機加入，只看得到自己的牌。也可以遠端一起玩。</p>
+        <p class="eyebrow">{{ $t('home.online') }}</p>
+        <p class="tiny">{{ $t('home.onlineNote') }}</p>
         <button class="btn primary spaced" :disabled="creating" @click="newRoom()">
-          {{ creating ? '建立中…' : '開一場新的對局' }}
+          {{ creating ? $t('home.creating') : $t('home.newRoom') }}
         </button>
         <div class="join">
           <input
@@ -51,38 +56,46 @@ function joinRoom() {
             class="code"
             type="text"
             maxlength="4"
-            placeholder="房號"
-            aria-label="房號"
+            :placeholder="$t('home.code')"
+            :aria-label="$t('home.code')"
             autocapitalize="characters"
             @keydown.enter="joinRoom()"
           />
-          <button class="btn" :disabled="!code.trim()" @click="joinRoom()">加入房間</button>
+          <button class="btn" :disabled="!code.trim()" @click="joinRoom()">
+            {{ $t('home.join') }}
+          </button>
         </div>
         <p v-if="error" class="tiny warn">{{ error }}</p>
       </section>
 
       <section class="card">
-        <p class="eyebrow">單機法官</p>
-        <p class="tiny">現場一台裝置主持，語音帶流程、自動結算。</p>
+        <p class="eyebrow">{{ $t('home.judge') }}</p>
+        <p class="tiny">{{ $t('home.judgeNote') }}</p>
         <RouterLink class="btn spaced" to="/judge">
-          {{ game.phase === 'setup' ? '開始單機法官' : '繼續目前的單機對局' }}
+          {{ game.phase === 'setup' ? $t('home.startJudge') : $t('home.resumeJudge') }}
         </RouterLink>
       </section>
 
       <div class="btn-row">
-        <RouterLink class="btn ghost" to="/rules">角色與規則</RouterLink>
-        <RouterLink class="btn ghost" to="/rulings">特殊規則</RouterLink>
+        <RouterLink class="btn ghost" to="/rules">{{ $t('nav.rules') }}</RouterLink>
+        <RouterLink class="btn ghost" to="/rulings">{{ $t('nav.rulings') }}</RouterLink>
       </div>
       <div class="btn-row">
-        <RouterLink class="btn ghost" to="/glossary">專有名詞</RouterLink>
-        <RouterLink class="btn ghost" to="/records">MVP 紀錄</RouterLink>
-        <RouterLink class="btn ghost" to="/thanks">感謝誌</RouterLink>
+        <RouterLink class="btn ghost" to="/glossary">{{ $t('nav.glossary') }}</RouterLink>
+        <RouterLink class="btn ghost" to="/records">{{ $t('nav.records') }}</RouterLink>
+        <RouterLink class="btn ghost" to="/thanks">{{ $t('nav.thanks') }}</RouterLink>
       </div>
     </div>
   </main>
 </template>
 
 <style scoped>
+.lang {
+  display: block;
+  width: auto;
+  margin-left: auto;
+}
+
 .hero {
   padding: 30px 0 20px;
   text-align: center;

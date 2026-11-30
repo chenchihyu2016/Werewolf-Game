@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGameStore } from '../stores/game'
 import { useHowl } from '../composables/useHowl'
 import { useSpeech } from '../composables/useSpeech'
+import { t } from '../i18n'
 
 const game = useGameStore()
 const howl = useHowl()
@@ -15,15 +16,15 @@ const volumeOpen = ref(false)
 const label = computed(() => {
   switch (game.phase) {
     case 'night':
-      return `第 ${game.night} 夜`
+      return t('nightLabel', { n: game.night })
     case 'day':
-      return `第 ${game.night} 天`
+      return t('dayLabel', { n: game.night })
     case 'deal':
-      return '發牌中'
+      return t('top.dealing')
     case 'result':
-      return '結算'
+      return t('top.result')
     default:
-      return `第 ${game.round} 局`
+      return t('top.round', { n: game.round })
   }
 })
 
@@ -58,17 +59,21 @@ function doRestart() {
       :class="{ on: game.options.voiceVolume > 0 || game.options.musicVolume > 0 }"
       @click="volumeOpen = true"
     >
-      音量
+      {{ $t('top.volume') }}
     </button>
-    <button v-if="game.players.length" class="icon" @click="emit('roster')">名單</button>
-    <button v-if="inGame" class="icon warn" @click="confirmRestart = true">重開</button>
+    <button v-if="game.players.length" class="icon" @click="emit('roster')">
+      {{ $t('top.roster') }}
+    </button>
+    <button v-if="inGame" class="icon warn" @click="confirmRestart = true">
+      {{ $t('top.restart') }}
+    </button>
   </header>
 
   <div v-if="volumeOpen" class="scrim" @click.self="volumeOpen = false">
     <div class="sheet">
-      <h2>音量</h2>
+      <h2>{{ $t('top.volume') }}</h2>
       <label class="vol">
-        <span>語音</span>
+        <span>{{ $t('top.voice') }}</span>
         <input
           type="range"
           min="0"
@@ -80,7 +85,7 @@ function doRestart() {
         <span class="num">{{ game.options.voiceVolume }}</span>
       </label>
       <label class="vol">
-        <span>配樂</span>
+        <span>{{ $t('top.music') }}</span>
         <input
           type="range"
           min="0"
@@ -91,20 +96,17 @@ function doRestart() {
         />
         <span class="num">{{ game.options.musicVolume }}</span>
       </label>
-      <button class="btn" @click="volumeOpen = false">完成</button>
+      <button class="btn" @click="volumeOpen = false">{{ $t('common.done') }}</button>
     </div>
   </div>
 
   <div v-if="confirmRestart" class="scrim" @click.self="confirmRestart = false">
     <div class="sheet">
-      <h2>結束這一局？</h2>
-      <p class="muted">
-        會回到設定畫面，目前這局的進度全部消失。玩家名單、板子與規則設定會保留， MVP
-        紀錄也不受影響。
-      </p>
+      <h2>{{ $t('top.endTitle') }}</h2>
+      <p class="muted">{{ $t('top.endNote') }}</p>
       <div class="btn-row">
-        <button class="btn ghost" @click="confirmRestart = false">取消，繼續遊戲</button>
-        <button class="btn danger" @click="doRestart">確定結束</button>
+        <button class="btn ghost" @click="confirmRestart = false">{{ $t('top.endCancel') }}</button>
+        <button class="btn danger" @click="doRestart">{{ $t('top.endConfirm') }}</button>
       </div>
     </div>
   </div>

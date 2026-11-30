@@ -11,6 +11,7 @@ import { useWakeLock } from '../../composables/useWakeLock'
 import BottomBar from '../../components/BottomBar.vue'
 import PlayerGrid from '../../components/PlayerGrid.vue'
 import GameTabs from './GameTabs.vue'
+import { t, toggleLocale } from '../../i18n'
 
 const props = defineProps<{
   view: RoomView
@@ -36,10 +37,10 @@ const roleColor = (role: RoleKey) => {
 
 const label = computed(() => {
   const s = g.value.stage.k
-  if (s === 'deal') return '發牌'
-  if (s === 'result') return '結算'
-  if (s === 'night') return `第 ${g.value.night} 夜`
-  return `第 ${g.value.night} 天`
+  if (s === 'deal') return t('panel.deal')
+  if (s === 'result') return t('top.result')
+  if (s === 'night') return t('nightLabel', { n: g.value.night })
+  return t('dayLabel', { n: g.value.night })
 })
 
 const now = ref(Date.now())
@@ -87,13 +88,13 @@ type Tab = 'game' | 'votes' | 'notes' | 'role' | 'roster'
 const tab = ref<Tab>('game')
 const tabs = computed(() => {
   const list: { key: Tab; label: string }[] = [
-    { key: 'game', label: needsAction.value ? '遊戲 ●' : '遊戲' },
-    { key: 'votes', label: '投票紀錄' },
-    { key: 'notes', label: '筆記' },
-    { key: 'role', label: '我的身分' },
+    { key: 'game', label: t('panel.game') + (needsAction.value ? ' ●' : '') },
+    { key: 'votes', label: t('panel.votes') },
+    { key: 'notes', label: t('tabs.notes') },
+    { key: 'role', label: t('tabs.myRole') },
   ]
   if (g.value.observer && g.value.stage.k !== 'result')
-    list.push({ key: 'roster', label: '查看名單' })
+    list.push({ key: 'roster', label: t('tabs.roster') })
   return list
 })
 watch(
@@ -147,8 +148,11 @@ function pickLover(id: number) {
 const wolfLine = computed(() => {
   if (p.value?.k !== 'wolf') return ''
   return Object.entries(p.value.picks)
-    .map(([id, t]) => `${nameOf(Number(id))} → ${t === null ? '空刀' : nameOf(t)}`)
-    .join('、')
+    .map(
+      ([id, target]) =>
+        `${nameOf(Number(id))} → ${target === null ? t('tabs.noKill') : nameOf(target)}`,
+    )
+    .join(t('list'))
 })
 
 function detonate(take: number | null) {
@@ -163,24 +167,27 @@ function detonate(take: number | null) {
       <span class="dot" />
       {{ label }}
     </span>
-    <span v-if="remaining !== null" class="count">{{ remaining }} 秒</span>
+    <span v-if="remaining !== null" class="count">{{ $t('panel.seconds', { n: remaining }) }}</span>
     <span class="spacer" />
+    <button class="icon" @click="toggleLocale()">{{ $t('switchLang') }}</button>
     <button class="icon" :class="{ on: audio.voice > 0 || audio.music > 0 }" @click="emit('audio')">
-      音量
+      {{ $t('top.volume') }}
     </button>
     <button
       v-if="isHost && g.stage.k !== 'result'"
       class="icon"
       @click="emit('send', { t: 'skip' })"
     >
-      強制下一步
+      {{ $t('panel.skip') }}
     </button>
-    <button v-if="isHost" class="icon warn" @click="confirmEnd = true">結束</button>
+    <button v-if="isHost" class="icon warn" @click="confirmEnd = true">
+      {{ $t('panel.end') }}
+    </button>
   </header>
 
   <nav class="tabs">
-    <button v-for="t in tabs" :key="t.key" :class="{ sel: tab === t.key }" @click="tab = t.key">
-      {{ t.label }}
+    <button v-for="x in tabs" :key="x.key" :class="{ sel: tab === x.key }" @click="tab = x.key">
+      {{ x.label }}
     </button>
   </nav>
 
@@ -188,37 +195,37 @@ function detonate(take: number | null) {
 
   <div v-else class="stack">
     <section v-if="g.stage.k === 'deal'" class="card">
-      <p class="muted no-m">
-        確認旁邊的人看不到螢幕，再到「我的身分」分頁查看。看完記得按「隱藏」。
-      </p>
+      <p class="muted no-m">{{ $t('panel.dealNote') }}</p>
       <button
         v-if="p?.k === 'ready'"
         class="btn primary spaced"
         :disabled="p.done"
         @click="act({ t: 'ready' })"
       >
-        {{ p.done ? '已確認，等待其他玩家' : '我看完了' }}
+        {{ p.done ? $t('panel.readyWait') : $t('panel.ready') }}
       </button>
     </section>
 
     <template v-else-if="g.stage.k === 'night'">
       <section class="card">
-        <p class="script">{{ latest }}</p>
+        <p class="script">{{ $t(latest) }}</p>
       </section>
 
       <section v-if="!g.me.alive" class="card">
-        <p class="muted no-m">你已出局，請保持安靜。</p>
+        <p class="muted no-m">{{ $t('panel.deadQuiet') }}</p>
       </section>
 
       <section v-else-if="p && g.acted" class="card">
         <p class="muted no-m">
-          {{ p.k === 'wolf' ? '狼人意見一致，已鎖定目標。' : '已送出，請閉上眼睛等待。' }}
+          {{ p.k === 'wolf' ? $t('panel.wolfLocked') : $t('panel.sent') }}
         </p>
-        <p v-if="p.k === 'seer'" class="secret">{{ g.me.secrets[g.me.secrets.length - 1] }}</p>
+        <p v-if="p.k === 'seer'" class="secret">
+          {{ $t(g.me.secrets[g.me.secrets.length - 1] ?? '') }}
+        </p>
       </section>
 
       <section v-else-if="p?.k === 'lovers'" class="card">
-        <p class="eyebrow">連結哪兩位成為情侶</p>
+        <p class="eyebrow">{{ $t('night.cupidTitle') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options)"
@@ -230,79 +237,79 @@ function detonate(take: number | null) {
           :disabled="lovers.length !== 2"
           @click="act({ t: 'lovers', ids: lovers })"
         >
-          確認連結
+          {{ $t('panel.confirmLink') }}
         </button>
       </section>
 
       <section v-else-if="p?.k === 'guard'" class="card">
-        <p class="eyebrow">今晚守護誰</p>
+        <p class="eyebrow">{{ $t('panel.guardTitle') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options).concat(p.blocked ?? [])"
           @pick="act({ t: 'guard', target: $event })"
         />
         <p v-if="p.blocked !== null" class="tiny spaced">
-          上一晚守護的是 {{ nameOf(p.blocked) }}，今晚不能重複。
+          {{ $t('panel.lastGuard', { name: nameOf(p.blocked) }) }}
         </p>
         <button class="btn ghost spaced" @click="act({ t: 'guard', target: null })">
-          今晚不守護任何人
+          {{ $t('night.noGuard') }}
         </button>
       </section>
 
       <section v-else-if="p?.k === 'wolf'" class="card">
-        <p class="eyebrow">今晚擊殺誰</p>
-        <p class="tiny">全部狼人選同一個目標才會鎖定。時間到時取多數，平手則空刀。</p>
+        <p class="eyebrow">{{ $t('panel.wolfTitle') }}</p>
+        <p class="tiny">{{ $t('panel.wolfNote') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options)"
           :selected="p.picks[view.you] ?? null"
           @pick="act({ t: 'wolf', target: $event })"
         />
-        <p v-if="wolfLine" class="tiny spaced">目前選擇：{{ wolfLine }}</p>
+        <p v-if="wolfLine" class="tiny spaced">{{ $t('panel.picks', { picks: wolfLine }) }}</p>
         <button class="btn ghost spaced" @click="act({ t: 'wolf', target: null })">
-          空刀（今晚不殺人）
+          {{ $t('night.noKill') }}
         </button>
       </section>
 
       <section v-else-if="p?.k === 'charm'" class="card">
-        <p class="eyebrow">今晚魅惑誰</p>
-        <p class="tiny">你死亡時，被魅惑的人會殉情。</p>
+        <p class="eyebrow">{{ $t('panel.charmTitle') }}</p>
+        <p class="tiny">{{ $t('panel.charmNote') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options)"
           @pick="act({ t: 'charm', target: $event })"
         />
         <p v-if="p.current !== null" class="tiny spaced">
-          目前被魅惑的是 {{ nameOf(p.current) }}。
+          {{ $t('panel.charmed', { name: nameOf(p.current) }) }}
         </p>
         <button class="btn ghost spaced" @click="act({ t: 'charm', target: null })">
-          今晚不更換魅惑對象
+          {{ $t('night.keepCharm') }}
         </button>
       </section>
 
       <section v-else-if="p?.k === 'witch'" class="card">
-        <p class="eyebrow">解藥</p>
+        <p class="eyebrow">{{ $t('night.antidote') }}</p>
         <p v-if="p.victim === null" class="muted">
-          {{ p.canSave ? '' : '解藥已經用掉，或今晚狼人沒有擊殺任何人。' }}
+          {{ p.canSave ? '' : $t('panel.noAntidote') }}
         </p>
         <template v-else>
           <p class="muted">
-            今晚被擊殺的是 <b class="blood">{{ nameOf(p.victim) }}</b
-            >。
+            {{ $t('night.victimBefore') }}<b class="blood">{{ nameOf(p.victim) }}</b
+            >{{ $t('night.victimAfter') }}
           </p>
-          <p v-if="!p.canSave" class="tiny blood">依規則，你今晚不能用解藥救這個人。</p>
+          <p v-if="!p.canSave" class="tiny blood">{{ $t('panel.cannotSave') }}</p>
           <div v-else class="btn-row">
             <button class="btn" :class="{ primary: witchSave }" @click="witchSave = true">
-              使用解藥
+              {{ $t('night.useAntidote') }}
             </button>
             <button class="btn" :class="{ primary: !witchSave }" @click="witchSave = false">
-              不使用
+              {{ $t('night.dontUse') }}
             </button>
           </div>
         </template>
-        <p class="eyebrow spaced">毒藥</p>
-        <p v-if="!p.canPoison" class="muted no-m">毒藥已經用掉了。</p>
-        <p v-else-if="witchSave && p.noDouble" class="muted no-m">已使用解藥，同一晚不能再下毒。</p>
+        <p class="eyebrow spaced">{{ $t('night.poison') }}</p>
+        <p v-if="!p.canPoison" class="muted no-m">{{ $t('err.poisonUsed') }}</p>
+        <p v-else-if="witchSave && p.noDouble" class="muted no-m">{{ $t('panel.noDouble') }}</p>
         <template v-else>
           <PlayerGrid
             :players="g.players"
@@ -321,12 +328,12 @@ function detonate(take: number | null) {
             })
           "
         >
-          確認
+          {{ $t('panel.confirm') }}
         </button>
       </section>
 
       <section v-else-if="p?.k === 'seer'" class="card">
-        <p class="eyebrow">今晚查驗誰</p>
+        <p class="eyebrow">{{ $t('panel.seerTitle') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options)"
@@ -336,25 +343,35 @@ function detonate(take: number | null) {
     </template>
 
     <section v-else-if="g.stage.k === 'dawn' || g.stage.k === 'dusk'" class="card">
-      <p class="script">{{ latest }}</p>
+      <p class="script">{{ $t(latest) }}</p>
     </section>
 
     <section v-else-if="g.stage.k === 'hunter'" class="card">
       <template v-if="p?.k === 'shoot'">
-        <p class="eyebrow">你要開槍帶走誰</p>
+        <p class="eyebrow">{{ $t('panel.shootTitle') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(p.options)"
           @pick="act({ t: 'shoot', target: $event })"
         />
-        <button class="btn ghost spaced" @click="act({ t: 'shoot', target: null })">不開槍</button>
+        <button class="btn ghost spaced" @click="act({ t: 'shoot', target: null })">
+          {{ $t('day.noShoot') }}
+        </button>
       </template>
-      <p v-else class="muted no-m">等待 {{ nameOf(g.stage.speaker) }} 決定是否發動技能。</p>
+      <p v-else class="muted no-m">
+        {{ $t('panel.waitHunter', { name: nameOf(g.stage.speaker) }) }}
+      </p>
     </section>
 
     <section v-else-if="g.stage.k === 'lastWords' || g.stage.k === 'speech'" class="card">
       <p class="eyebrow">
-        {{ g.stage.k === 'lastWords' ? '遺言' : g.stage.pk ? 'PK 發言' : '輪流發言' }}
+        {{
+          g.stage.k === 'lastWords'
+            ? $t('panel.lastWords')
+            : g.stage.pk
+              ? $t('panel.pkSpeech')
+              : $t('panel.speech')
+        }}
       </p>
       <p class="speaker">{{ nameOf(g.stage.speaker) }}</p>
       <p v-if="g.stage.order.length" class="tiny order">
@@ -363,12 +380,12 @@ function detonate(take: number | null) {
         </span>
       </p>
       <button v-if="p?.k === 'speak'" class="btn primary spaced" @click="act({ t: 'done' })">
-        發言結束
+        {{ $t('panel.doneSpeaking') }}
       </button>
     </section>
 
     <section v-else-if="g.stage.k === 'vote'" class="card">
-      <p class="eyebrow">{{ g.stage.pk ? 'PK 投票' : '投票放逐' }}</p>
+      <p class="eyebrow">{{ g.stage.pk ? $t('panel.pkVote') : $t('panel.vote') }}</p>
       <template v-if="p?.k === 'vote'">
         <PlayerGrid
           :players="g.players"
@@ -381,65 +398,73 @@ function detonate(take: number | null) {
           :class="{ chosen: p.chosen === null }"
           @click="act({ t: 'vote', target: null })"
         >
-          {{ p.chosen === null ? '已選擇棄票' : '棄票' }}
+          {{ p.chosen === null ? $t('panel.abstained') : $t('tabs.abstain') }}
         </button>
       </template>
-      <p v-else class="muted no-m">你這一輪沒有投票權。</p>
+      <p v-else class="muted no-m">{{ $t('panel.noVote') }}</p>
       <p class="tiny spaced">
-        已投票 {{ g.stage.voted }} / {{ g.stage.voters }}，全部投完後同時公布。
+        {{ $t('panel.voted', { voted: g.stage.voted, voters: g.stage.voters }) }}
       </p>
     </section>
 
     <section v-else-if="g.stage.k === 'result'" class="result-panel">
       <p class="big" :class="g.winner === 'good' ? 'good' : 'wolf'">
         {{
-          g.winner === 'good' ? '好人陣營獲勝' : g.winner === 'wolf' ? '狼人陣營獲勝' : '第三方獲勝'
+          $t('result.wins', {
+            side: `side.${g.winner === 'good' || g.winner === 'wolf' ? g.winner : 'lovers'}`,
+          })
         }}
       </p>
-      <p class="muted reason">{{ g.winReason }}</p>
+      <p class="muted reason">{{ $t(g.winReason) }}</p>
       <div v-for="x in g.players" :key="x.id" class="line">
         <span class="seat">{{ x.seat }}</span>
         <span class="nm" :class="{ dead: !x.alive }">{{ x.name }}</span>
-        <span v-if="x.role" :style="{ color: roleColor(x.role) }">{{ ROLES[x.role].name }}</span>
+        <span v-if="x.role" :style="{ color: roleColor(x.role) }">{{
+          $t(`roles.${x.role}.name`)
+        }}</span>
       </div>
-      <RouterLink class="btn ghost spaced" to="/rulings">特殊規則</RouterLink>
+      <RouterLink class="btn ghost spaced" to="/rulings">{{ $t('nav.rulings') }}</RouterLink>
     </section>
 
     <div v-if="g.events.detonate || g.events.duel" class="btn-row">
       <button v-if="g.events.detonate" class="btn danger" @click="eventSheet = 'detonate'">
-        自爆
+        {{ $t('panel.detonate') }}
       </button>
-      <button v-if="g.events.duel" class="btn" @click="eventSheet = 'duel'">騎士決鬥</button>
+      <button v-if="g.events.duel" class="btn" @click="eventSheet = 'duel'">
+        {{ $t('panel.duel') }}
+      </button>
     </div>
 
     <section class="card">
-      <p class="eyebrow">公告</p>
+      <p class="eyebrow">{{ $t('panel.log') }}</p>
       <p
         v-for="(line, i) in g.log.slice(-6).reverse()"
         :key="g.log.length - i"
         class="tiny logline"
       >
-        {{ line }}
+        {{ $t(line) }}
       </p>
     </section>
 
     <section class="card">
-      <p class="eyebrow">玩家</p>
+      <p class="eyebrow">{{ $t('panel.players') }}</p>
       <PlayerGrid :players="g.players" />
     </section>
   </div>
 
   <BottomBar v-if="isHost && g.stage.k === 'result'">
-    <button class="btn primary" @click="emit('send', { t: 'again' })">再來一局</button>
+    <button class="btn primary" @click="emit('send', { t: 'again' })">
+      {{ $t('panel.again') }}
+    </button>
   </BottomBar>
 
   <div v-if="eventSheet !== 'none'" class="scrim" @click.self="eventSheet = 'none'">
     <div class="sheet">
       <template v-if="eventSheet === 'detonate' && g.events.detonate">
-        <h2>確定要自爆？</h2>
-        <p class="tiny">自爆後當天不再投票，直接進入黑夜。</p>
+        <h2>{{ $t('panel.detonateAsk') }}</h2>
+        <p class="tiny">{{ $t('day.detonateNote') }}</p>
         <template v-if="g.events.detonate.take">
-          <p class="eyebrow spaced">要帶走誰</p>
+          <p class="eyebrow spaced">{{ $t('day.takeWho') }}</p>
           <PlayerGrid
             :players="g.players"
             :disabled-ids="outside(g.events.detonate.take)"
@@ -447,41 +472,43 @@ function detonate(take: number | null) {
           />
         </template>
         <button class="btn danger spaced" @click="detonate(null)">
-          {{ g.events.detonate.take ? '自爆，不帶走任何人' : '確定自爆' }}
+          {{ g.events.detonate.take ? $t('panel.detonateAlone') : $t('panel.detonateConfirm') }}
         </button>
       </template>
       <template v-else-if="eventSheet === 'duel' && g.events.duel">
-        <h2>要和誰決鬥？</h2>
-        <p class="tiny">對方是狼人則對方出局，是好人則你出局。每局只能決鬥一次。</p>
+        <h2>{{ $t('panel.duelAsk') }}</h2>
+        <p class="tiny">{{ $t('panel.duelNote') }}</p>
         <PlayerGrid
           :players="g.players"
           :disabled-ids="outside(g.events.duel)"
           @pick="((eventSheet = 'none'), act({ t: 'duel', target: $event }))"
         />
       </template>
-      <button class="btn ghost spaced" @click="eventSheet = 'none'">取消</button>
+      <button class="btn ghost spaced" @click="eventSheet = 'none'">
+        {{ $t('common.cancel') }}
+      </button>
     </div>
   </div>
 
   <div v-if="askReset" class="scrim">
     <div class="sheet">
-      <h2>新的一局開始了</h2>
-      <p class="muted">要清空上一局的筆記嗎？</p>
+      <h2>{{ $t('panel.newGame') }}</h2>
+      <p class="muted">{{ $t('panel.clearNotesAsk') }}</p>
       <div class="btn-row">
-        <button class="btn ghost" @click="resetNotes(false)">保留</button>
-        <button class="btn primary" @click="resetNotes(true)">清空</button>
+        <button class="btn ghost" @click="resetNotes(false)">{{ $t('panel.keep') }}</button>
+        <button class="btn primary" @click="resetNotes(true)">{{ $t('panel.clear') }}</button>
       </div>
     </div>
   </div>
 
   <div v-if="confirmEnd" class="scrim" @click.self="confirmEnd = false">
     <div class="sheet">
-      <h2>結束這一局？</h2>
-      <p class="muted">所有人會回到房間，座位保留，這局的進度會消失。</p>
+      <h2>{{ $t('top.endTitle') }}</h2>
+      <p class="muted">{{ $t('panel.endNote') }}</p>
       <div class="btn-row">
-        <button class="btn ghost" @click="confirmEnd = false">取消</button>
+        <button class="btn ghost" @click="confirmEnd = false">{{ $t('common.cancel') }}</button>
         <button class="btn danger" @click="((confirmEnd = false), emit('send', { t: 'again' }))">
-          確定結束
+          {{ $t('top.endConfirm') }}
         </button>
       </div>
     </div>

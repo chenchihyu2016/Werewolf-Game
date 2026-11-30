@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkWin, forcedNightWin, winReason } from '../win'
 import { kill, mk, opts } from './helpers'
+import { translate } from '../../i18n'
 
 describe('checkWin', () => {
   it('狼人全部出局時好人獲勝', () => {
@@ -95,14 +96,20 @@ describe('winReason', () => {
       3,
       4,
     )
-    expect(winReason(side, opts({ winMode: 'side' }), 'wolf')).toBe('神職全部出局（屠邊）。')
+    expect(translate('zh-TW', winReason(side, opts({ winMode: 'side' }), 'wolf'))).toBe(
+      '神職全部出局（屠邊）。',
+    )
     const good = kill(mk(['wolf', 'seer', 'villager']), 1)
-    expect(winReason(good, opts(), 'good')).toBe('狼人全部出局。')
+    expect(translate('zh-TW', winReason(good, opts(), 'good'))).toBe('狼人全部出局。')
     const tie = kill(mk(['wolf', 'wolf', 'seer', 'villager', 'villager', 'villager']), 4, 5)
-    expect(winReason(tie, opts({ winMode: 'all' }), 'wolf')).toBe('存活的狼人數已追平好人。')
+    expect(translate('zh-TW', winReason(tie, opts({ winMode: 'all' }), 'wolf'))).toBe(
+      '存活的狼人數已追平好人。',
+    )
     const third = kill(mk(['wolf', 'villager', 'cupid', 'wolf', 'seer']), 1, 2, 3, 4)
-    expect(winReason(third, opts(), 'good', [1, 2])).toBe('狼人與第三方全部出局。')
-    expect(winReason(kill(third, 5), opts(), 'lovers', [1, 2])).toBe(
+    expect(translate('zh-TW', winReason(third, opts(), 'good', [1, 2]))).toBe(
+      '狼人與第三方全部出局。',
+    )
+    expect(translate('zh-TW', winReason(kill(third, 5), opts(), 'lovers', [1, 2]))).toBe(
       '第三方淘汰了其他所有陣營，獲勝。',
     )
   })
@@ -115,14 +122,18 @@ describe('forcedNightWin', () => {
 
   it('最後一位神職沒有任何保護時提前結束', () => {
     const ps = kill(board(), 4, 5)
-    expect(forcedNightWin(ps, opts(), null, stock(false, false), 3)).toContain('P3')
+    expect(translate('zh-TW', forcedNightWin(ps, opts(), null, stock(false, false), 3)!)).toBe(
+      '最後一位神職 3號玩家 - P3 今晚無法被保護，狼人必定得手，提前結束。',
+    )
   })
 
   it('守衛還活著、女巫還能救、或是屠城時都不提前結束', () => {
     expect(forcedNightWin(kill(board(), 3, 4), opts(), null, stock(false, false), 3)).toBeNull()
     expect(forcedNightWin(kill(board(), 5, 6, 7), opts(), null, stock(true, false), 3)).toBeNull()
     const witchLast = kill(board(), 3, 5)
-    expect(forcedNightWin(witchLast, opts(), null, stock(true, false), 3)).toContain('P4')
+    expect(
+      translate('zh-TW', forcedNightWin(witchLast, opts(), null, stock(true, false), 3)!),
+    ).toContain('P4')
     expect(
       forcedNightWin(kill(board(), 4, 5), opts({ winMode: 'all' }), null, stock(false, false), 3),
     ).toBeNull()
@@ -137,9 +148,12 @@ describe('forcedNightWin', () => {
   })
 
   it('同陣營情侶不阻止提前結束，但雙狼情侶可被一瓶毒藥同時帶走時不提前結束', () => {
-    expect(forcedNightWin(kill(board(), 4, 5), opts(), [6, 7], stock(false, false), 3)).toContain(
-      'P3',
-    )
+    expect(
+      translate(
+        'zh-TW',
+        forcedNightWin(kill(board(), 4, 5), opts(), [6, 7], stock(false, false), 3)!,
+      ),
+    ).toContain('P3')
     const pair = kill(mk(['wolf', 'wolf', 'seer', 'witch', 'villager', 'villager']), 3)
     expect(forcedNightWin(pair, opts(), [1, 2], stock(false, true), 3)).toBeNull()
   })

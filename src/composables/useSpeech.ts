@@ -1,4 +1,6 @@
-import { ref } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
+import type { Msg } from '../game/types'
+import { locale, t, type Locale } from '../i18n'
 
 const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
 
@@ -8,9 +10,9 @@ let current: SpeechSynthesisUtterance | null = null
 let cancelledAt = 0
 let watchdog: ReturnType<typeof setTimeout> | null = null
 
-const lastLine = ref('')
+const lastLine = shallowRef<Msg>('')
 
-export const zhVoices = ref<SpeechSynthesisVoice[]>([])
+export const voices = ref<SpeechSynthesisVoice[]>([])
 
 let preferredVoiceName: string | null = null
 let voiceVolume = 100
@@ -23,32 +25,42 @@ export function setPreferredVoice(name: string | null): void {
   preferredVoiceName = name
 }
 
-export function isAllowedVoice(v: Pick<SpeechSynthesisVoice, 'lang' | 'name'>): boolean {
-  const lang = (v.lang ?? '').toLowerCase().replace('_', '-')
-  if (!lang.startsWith('zh-tw')) return false
+const langOf = (v: Pick<SpeechSynthesisVoice, 'lang'>) =>
+  (v.lang ?? '').toLowerCase().replace('_', '-')
+const speaksLocale = (v: Pick<SpeechSynthesisVoice, 'lang'>, lang: Locale) =>
+  langOf(v).startsWith(lang === 'en' ? 'en' : 'zh')
+
+export function isAllowedVoice(
+  v: Pick<SpeechSynthesisVoice, 'lang' | 'name'>,
+  lang: Locale = locale.value,
+): boolean {
   const name = v.name ?? ''
+  if (lang === 'en') return langOf(v).startsWith('en') && /google|samantha|daniel/i.test(name)
+  if (!langOf(v).startsWith('zh-tw')) return false
   return /google/i.test(name) || /meijia|美佳/i.test(name)
 }
 
 export function refreshVoices(): void {
   if (!supported) return
   try {
-    zhVoices.value = (window.speechSynthesis.getVoices() ?? []).filter(isAllowedVoice)
+    voices.value = (window.speechSynthesis.getVoices() ?? []).filter((v) => isAllowedVoice(v))
   } catch {
-    zhVoices.value = []
+    voices.value = []
   }
 }
 
+watch(locale, refreshVoices)
+
 function pickVoice(): SpeechSynthesisVoice | null {
   if (!supported) return null
-  const voices = window.speechSynthesis.getVoices() ?? []
+  const all = window.speechSynthesis.getVoices() ?? []
   if (preferredVoiceName) {
-    const chosen = voices.find((v) => v.name === preferredVoiceName)
-    if (chosen) return chosen
+    const chosen = all.find((v) => v.name === preferredVoiceName)
+    if (chosen && speaksLocale(chosen, locale.value)) return chosen
   }
 
-  const allowed = voices.filter(isAllowedVoice)
-  const pool = allowed.length > 0 ? allowed : voices.filter((v) => /^zh/i.test(v.lang ?? ''))
+  const allowed = all.filter((v) => isAllowedVoice(v))
+  const pool = allowed.length > 0 ? allowed : all.filter((v) => speaksLocale(v, locale.value))
   if (pool.length === 0) return null
 
   const score = (v: SpeechSynthesisVoice) => {
@@ -83,7 +95,7 @@ function pump() {
 
   try {
     const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'zh-TW'
+    u.lang = locale.value
     u.rate = 0.92
     u.pitch = 0.95
     u.volume = voiceVolume / 100
@@ -143,17 +155,18 @@ export function unlockSpeech(): void {
 }
 
 export function useSpeech() {
-  function say(text: string, enabled = true) {
+  function say(line: Msg, enabled = true) {
+    const text = t(line)
     if (!text) return
-    lastLine.value = text
+    lastLine.value = line
     if (!supported || !enabled) return
-    queue.push(text.replaceAll('號玩家 - ', '號玩家，'))
+    queue.push(text.replaceAll('號玩家 - ', '號玩家，').replaceAll(' - ', ', '))
     pump()
   }
 
-  function sayNow(text: string, enabled = true) {
+  function sayNow(line: Msg, enabled = true) {
     stopAll()
-    say(text, enabled)
+    say(line, enabled)
   }
 
   function stopAll() {

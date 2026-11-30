@@ -1,6 +1,6 @@
 import { BOARDS, MAX_PLAYERS } from '../../src/game/presets'
 import { ROLES } from '../../src/game/roles'
-import { DEFAULT_OPTIONS, type GameOptions, type RoleKey } from '../../src/game/types'
+import { DEFAULT_OPTIONS, type GameOptions, type MsgObj, type RoleKey } from '../../src/game/types'
 import {
   act,
   forceSkip,
@@ -49,9 +49,9 @@ export interface RoomView {
 }
 
 export type ClientMessage =
-  | { t: 'join'; name: string }
+  | { t: 'join'; name: string; fallback?: string }
   | { t: 'rejoin'; token: string }
-  | { t: 'rename'; name: string }
+  | { t: 'rename'; name: string; fallback?: string }
   | { t: 'seat'; order: number[] }
   | { t: 'kick'; id: number }
   | { t: 'host'; id: number }
@@ -69,7 +69,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'welcome'; you: number; token: string }
   | { t: 'state'; view: RoomView }
-  | { t: 'error'; message: string }
+  | { t: 'error'; message: MsgObj }
 
 export const NAME_MAX = 10
 export const CLOSE_KICKED = 4000
@@ -96,11 +96,19 @@ function syncBoard(state: RoomState) {
   state.counts = board ? { ...board.counts } : {}
 }
 
-export function join(state: RoomState, rawName: string, token: string): Seat | string {
-  if (state.game) return '遊戲已經開始，無法加入。'
-  if (state.seats.length >= MAX_PLAYERS) return `房間已滿（最多 ${MAX_PLAYERS} 人）。`
+const nameOr = (rawName: string, fallback: string, id: number) =>
+  rawName.trim().slice(0, NAME_MAX) || `${fallback.slice(0, NAME_MAX).trimStart() || '玩家'}${id}`
+
+export function join(
+  state: RoomState,
+  rawName: string,
+  token: string,
+  fallback = '',
+): Seat | MsgObj {
+  if (state.game) return { k: 'err.joinStarted' }
+  if (state.seats.length >= MAX_PLAYERS) return { k: 'err.roomFull', p: { n: MAX_PLAYERS } }
   const id = state.nextId
-  const name = rawName.trim().slice(0, NAME_MAX) || `玩家${id}`
+  const name = nameOr(rawName, fallback, id)
   const seat = { id, name, token }
   state.nextId += 1
   state.seats.push(seat)
@@ -113,11 +121,16 @@ export function rejoin(state: RoomState, token: string): Seat | null {
   return state.seats.find((s) => s.token === token) ?? null
 }
 
-export function rename(state: RoomState, id: number, rawName: string): string | null {
-  if (state.game) return '遊戲開始後不能改名。'
+export function rename(
+  state: RoomState,
+  id: number,
+  rawName: string,
+  fallback = '',
+): MsgObj | null {
+  if (state.game) return { k: 'err.renameStarted' }
   const seat = state.seats.find((s) => s.id === id)
-  if (!seat) return '找不到你的座位。'
-  seat.name = rawName.trim().slice(0, NAME_MAX) || `玩家${id}`
+  if (!seat) return { k: 'err.noSeat' }
+  seat.name = nameOr(rawName, fallback, id)
   return null
 }
 
@@ -128,32 +141,32 @@ export function hostOf(state: RoomState, online: Set<number>): number | null {
   return ring.find((s) => online.has(s.id))?.id ?? state.ownerId
 }
 
-export function reorder(state: RoomState, order: number[]): string | null {
-  if (state.game) return '遊戲開始後不能調整座位。'
+export function reorder(state: RoomState, order: number[]): MsgObj | null {
+  if (state.game) return { k: 'err.seatStarted' }
   const ids = state.seats.map((s) => s.id)
   if (
     !Array.isArray(order) ||
     order.length !== ids.length ||
     [...order].sort().join() !== [...ids].sort().join()
   ) {
-    return '座位名單已變動，請重新整理。'
+    return { k: 'err.seatChanged' }
   }
   state.seats = order.map((id) => state.seats.find((s) => s.id === id)!)
   return null
 }
 
-export function kick(state: RoomState, id: number): string | null {
-  if (state.game) return '遊戲開始後不能移除玩家。'
-  if (id === state.ownerId) return '不能移除房主。'
+export function kick(state: RoomState, id: number): MsgObj | null {
+  if (state.game) return { k: 'err.kickStarted' }
+  if (id === state.ownerId) return { k: 'err.kickOwner' }
   state.seats = state.seats.filter((s) => s.id !== id)
   syncBoard(state)
   return null
 }
 
-export function transfer(state: RoomState, id: number, online: Set<number>): string | null {
-  if (state.game) return '遊戲開始後不能移交主持人。'
-  if (!state.seats.some((s) => s.id === id)) return '找不到這位玩家。'
-  if (!online.has(id)) return '這位玩家離線，無法設為主持人。'
+export function transfer(state: RoomState, id: number, online: Set<number>): MsgObj | null {
+  if (state.game) return { k: 'err.hostStarted' }
+  if (!state.seats.some((s) => s.id === id)) return { k: 'err.noPlayer' }
+  if (!online.has(id)) return { k: 'err.hostOffline' }
   state.ownerId = id
   return null
 }
@@ -163,8 +176,8 @@ export function configure(
   boardId: string,
   counts: Partial<Record<RoleKey, number>>,
   options: Partial<GameOptions>,
-): string | null {
-  if (state.game) return '遊戲開始後不能修改設定。'
+): MsgObj | null {
+  if (state.game) return { k: 'err.configStarted' }
   const clean: Partial<Record<RoleKey, number>> = {}
   Object.entries(counts ?? {}).forEach(([role, n]) => {
     if (role in ROLES && Number.isInteger(n) && n >= 0 && n <= MAX_PLAYERS) {
@@ -189,44 +202,44 @@ export function handle(
   online: Set<number>,
   now: number,
   rng: Rng,
-): string | null {
-  const denied = (label: string) =>
-    hostOf(state, online) === you ? null : `只有主持人可以${label}。`
+): MsgObj | null {
+  const denied = (action: string): MsgObj | null =>
+    hostOf(state, online) === you ? null : { k: 'err.hostOnly', p: { action: `action.${action}` } }
   switch (msg.t) {
     case 'rename':
-      return rename(state, you, String(msg.name ?? ''))
+      return rename(state, you, String(msg.name ?? ''), String(msg.fallback ?? ''))
     case 'seat':
-      return denied('調整座位') ?? reorder(state, msg.order)
+      return denied('seat') ?? reorder(state, msg.order)
     case 'kick':
-      return denied('移除玩家') ?? kick(state, msg.id)
+      return denied('kick') ?? kick(state, msg.id)
     case 'host':
-      return denied('移交主持人') ?? transfer(state, msg.id, online)
+      return denied('host') ?? transfer(state, msg.id, online)
     case 'config':
-      return denied('修改設定') ?? configure(state, msg.boardId, msg.counts, msg.options)
+      return denied('config') ?? configure(state, msg.boardId, msg.counts, msg.options)
     case 'start': {
-      if (denied('開始遊戲')) return denied('開始遊戲')
-      if (state.game) return '遊戲已經開始。'
+      if (denied('start')) return denied('start')
+      if (state.game) return { k: 'err.started' }
       const game = startGame(state.seats, state.counts, state.options, now, rng)
-      if (typeof game === 'string') return game
+      if ('k' in game) return game
       state.game = game
       return null
     }
     case 'skip':
-      if (!state.game) return '遊戲還沒開始。'
-      if (denied('強制跳過')) return denied('強制跳過')
+      if (!state.game) return { k: 'err.notStarted' }
+      if (denied('skip')) return denied('skip')
       forceSkip(state.game, now, rng)
       return null
     case 'again':
-      if (denied('重新開局')) return denied('重新開局')
+      if (denied('again')) return denied('again')
       if (state.game) state.round += 1
       state.game = null
       return null
     case 'act':
-      if (!state.game) return '遊戲還沒開始。'
-      if (!msg.a || typeof msg.a !== 'object') return '未知的操作。'
+      if (!state.game) return { k: 'err.notStarted' }
+      if (!msg.a || typeof msg.a !== 'object') return { k: 'err.unknown' }
       return act(state.game, you, msg.a, now, rng)
     default:
-      return '未知的操作。'
+      return { k: 'err.unknown' }
   }
 }
 

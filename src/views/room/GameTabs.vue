@@ -3,19 +3,23 @@ import { computed, ref } from 'vue'
 import { ROLES } from '../../game/roles'
 import type { RoleKey } from '../../game/types'
 import type { GameView } from '../../../worker/src/engine'
+import { t, tm } from '../../i18n'
 
 const props = defineProps<{ game: GameView; tab: 'votes' | 'notes' | 'role' | 'roster' }>()
 const notes = defineModel<string>('notes', { required: true })
 
 const nameOf = (id: number | null) => props.game.players.find((x) => x.id === id)?.name ?? '—'
-const role = computed(() => ROLES[props.game.me.role])
+const role = computed(() => props.game.me.role)
+const advanced = computed(() =>
+  tm<(string | { caution: string })[] | undefined>(`roles.${role.value}.advanced`),
+)
 const showRole = ref(false)
 
 function outcome(i: number) {
   const v = props.game.votes[i]
-  if (v.out !== null) return `${nameOf(v.out)} 出局`
+  if (v.out !== null) return t('tabs.out', { name: nameOf(v.out) })
   const next = props.game.votes[i + 1]
-  return next?.pk && next.day === v.day ? '平票，進入 PK' : '無人出局'
+  return next?.pk && next.day === v.day ? t('tabs.toPk') : t('tabs.nobodyOut')
 }
 
 const roleColor = (key: RoleKey) => {
@@ -24,47 +28,46 @@ const roleColor = (key: RoleKey) => {
   return def.god ? 'var(--violet)' : 'var(--sage)'
 }
 
-const STEP_NAME: Record<string, string> = {
-  open: '天黑',
-  cupid: '丘比特',
-  guard: '守衛',
-  wolf: '狼人',
-  wolfBeauty: '狼美人',
-  witch: '女巫',
-  seer: '預言家',
-  gravekeeper: '守墓人',
-}
+const stepName = (step: string) => (step === 'open' ? t('tabs.nightfall') : t(`roles.${step}.name`))
 
 const watchLines = computed(() => {
   const w = props.game.watch
   if (!w) return []
   const a = w.actions
   const picks = Object.entries(w.wolfPicks)
-    .map(([id, t]) => `${nameOf(Number(id))}→${t === null ? '空刀' : nameOf(t)}`)
-    .join('、')
+    .map(
+      ([id, target]) =>
+        `${nameOf(Number(id))}→${target === null ? t('tabs.noKill') : nameOf(target)}`,
+    )
+    .join(t('list'))
+  const stock = [
+    w.witchStock.antidote && t('night.antidote'),
+    w.witchStock.poison && t('night.poison'),
+  ]
+    .filter(Boolean)
+    .join(t('list'))
   return [
-    w.step ? `目前步驟：${STEP_NAME[w.step] ?? w.step}` : '',
-    w.lovers ? `情侶：${nameOf(w.lovers[0])}、${nameOf(w.lovers[1])}` : '',
-    w.charmed !== null ? `被魅惑：${nameOf(w.charmed)}` : '',
-    a.guardTarget !== null ? `守衛守護：${nameOf(a.guardTarget)}` : '',
-    picks ? `狼人選擇：${picks}` : '',
-    a.wolfTarget !== null ? `狼人鎖定：${nameOf(a.wolfTarget)}` : '',
-    a.witchSave ? '女巫使用解藥' : '',
-    a.witchPoison !== null ? `女巫毒：${nameOf(a.witchPoison)}` : '',
-    a.seerTarget !== null ? `預言家查驗：${nameOf(a.seerTarget)}` : '',
-    `女巫剩餘：${w.witchStock.antidote ? '解藥' : ''}${w.witchStock.poison ? '毒藥' : ''}` +
-      (w.witchStock.antidote || w.witchStock.poison ? '' : '無'),
+    w.step ? t('tabs.step', { step: stepName(w.step) }) : '',
+    w.lovers ? t('tabs.lovers', { names: [nameOf(w.lovers[0]), nameOf(w.lovers[1])] }) : '',
+    w.charmed !== null ? t('tabs.charmed', { name: nameOf(w.charmed) }) : '',
+    a.guardTarget !== null ? t('tabs.guard', { name: nameOf(a.guardTarget) }) : '',
+    picks ? t('tabs.wolfPicks', { picks }) : '',
+    a.wolfTarget !== null ? t('tabs.wolfLocked', { name: nameOf(a.wolfTarget) }) : '',
+    a.witchSave ? t('tabs.witchSave') : '',
+    a.witchPoison !== null ? t('tabs.witchPoison', { name: nameOf(a.witchPoison) }) : '',
+    a.seerTarget !== null ? t('tabs.seer', { name: nameOf(a.seerTarget) }) : '',
+    t('tabs.witchLeft', { stock: stock || t('tabs.none') }),
   ].filter(Boolean)
 })
 </script>
 
 <template>
   <section v-if="tab === 'votes'" class="card">
-    <p class="eyebrow">投票紀錄表</p>
-    <p v-if="!game.votes.length" class="muted no-m">還沒有投票紀錄。</p>
+    <p class="eyebrow">{{ $t('tabs.votesTitle') }}</p>
+    <p v-if="!game.votes.length" class="muted no-m">{{ $t('tabs.noVotes') }}</p>
     <div v-for="(v, i) in game.votes" :key="i" class="vote">
       <p class="vote-head">
-        第 {{ v.day }} 天{{ v.pk ? '・PK' : '' }}
+        {{ $t('dayLabel', { n: v.day }) }}{{ v.pk ? '・PK' : '' }}
         <span class="out">{{ outcome(i) }}</span>
       </p>
       <p v-for="id in v.voters" :key="id" class="tiny row">
@@ -73,9 +76,9 @@ const watchLines = computed(() => {
           →
           {{
             !(id in v.ballots)
-              ? '逾時未投'
+              ? $t('tabs.timeout')
               : v.ballots[id] === null
-                ? '棄票'
+                ? $t('tabs.abstain')
                 : nameOf(v.ballots[id])
           }}
         </span>
@@ -84,40 +87,47 @@ const watchLines = computed(() => {
   </section>
 
   <section v-else-if="tab === 'notes'" class="card">
-    <p class="eyebrow">筆記</p>
-    <p class="tiny">只存在這支手機上，其他人看不到。</p>
-    <textarea v-model="notes" class="notes" rows="14" placeholder="記下你的推理、誰說了什麼…" />
+    <p class="eyebrow">{{ $t('tabs.notes') }}</p>
+    <p class="tiny">{{ $t('tabs.notesNote') }}</p>
+    <textarea v-model="notes" class="notes" rows="14" :placeholder="$t('tabs.notesPlaceholder')" />
   </section>
 
   <section v-else-if="tab === 'role'" class="card">
-    <p class="eyebrow">我的身分</p>
-    <button v-if="!showRole" class="btn" @click="showRole = true">顯示我的身分</button>
+    <p class="eyebrow">{{ $t('tabs.myRole') }}</p>
+    <button v-if="!showRole" class="btn" @click="showRole = true">{{ $t('tabs.showRole') }}</button>
     <template v-else>
-      <p class="rolebig" :style="{ color: roleColor(game.me.role) }">{{ role.name }}</p>
-      <p class="tiny">{{ role.summary }}</p>
-      <p class="tiny strategy"><b>建議打法</b>{{ role.strategy }}</p>
-      <template v-if="role.advanced?.length">
-        <p class="tiny strategy"><b>進階打法</b></p>
-        <template v-for="(tip, i) in role.advanced" :key="i">
+      <p class="rolebig" :style="{ color: roleColor(role) }">{{ $t(`roles.${role}.name`) }}</p>
+      <p class="tiny">{{ $t(`roles.${role}.summary`) }}</p>
+      <p class="tiny strategy">
+        <b>{{ $t('rules.strategy') }}</b
+        >{{ $t(`roles.${role}.strategy`) }}
+      </p>
+      <template v-if="advanced?.length">
+        <p class="tiny strategy">
+          <b>{{ $t('tabs.advanced') }}</b>
+        </p>
+        <template v-for="(tip, i) in advanced" :key="i">
           <p v-if="typeof tip === 'string'" class="tiny tip">・{{ tip }}</p>
-          <p v-else class="tiny tip caution">・高階技巧，請小心使用：{{ tip.caution }}</p>
+          <p v-else class="tiny tip caution">・{{ $t('tabs.caution', { tip: tip.caution }) }}</p>
         </template>
       </template>
-      <p v-for="(line, i) in game.me.secrets" :key="i" class="secret">{{ line }}</p>
-      <button class="btn ghost spaced" @click="showRole = false">隱藏</button>
+      <p v-for="(line, i) in game.me.secrets" :key="i" class="secret">{{ $t(line) }}</p>
+      <button class="btn ghost spaced" @click="showRole = false">{{ $t('tabs.hide') }}</button>
     </template>
   </section>
 
   <section v-else class="card">
-    <p class="eyebrow">查看名單</p>
-    <p class="tiny">你已出局，可以看到所有人的身分與夜晚行動，但請不要透露給還在場上的人。</p>
+    <p class="eyebrow">{{ $t('tabs.roster') }}</p>
+    <p class="tiny">{{ $t('tabs.rosterNote') }}</p>
     <div v-for="x in game.players" :key="x.id" class="row line">
       <span class="seat">{{ x.seat }}</span>
       <span class="nm" :class="{ dead: !x.alive }">{{ x.name }}</span>
-      <span v-if="x.role" :style="{ color: roleColor(x.role) }">{{ ROLES[x.role].name }}</span>
+      <span v-if="x.role" :style="{ color: roleColor(x.role) }">{{
+        $t(`roles.${x.role}.name`)
+      }}</span>
     </div>
     <template v-if="watchLines.length">
-      <p class="eyebrow spaced">今晚</p>
+      <p class="eyebrow spaced">{{ $t('tabs.tonight') }}</p>
       <p v-for="(line, i) in watchLines" :key="i" class="tiny no-m">{{ line }}</p>
     </template>
   </section>

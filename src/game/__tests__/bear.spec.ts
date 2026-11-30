@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dawnLine, dawnScript } from '../lines'
 import { bearGrowls } from '../bear'
 import { kill, mk, opts } from './helpers'
+import { translate } from '../../i18n'
 
 describe('bearGrowls', () => {
   it('鄰座有狼時咆哮', () => {
@@ -38,18 +39,23 @@ describe('bearGrowls', () => {
 
 describe('dawnScript', () => {
   it('有熊人時，天亮台詞要念出有沒有咆哮', () => {
-    expect(dawnScript([], true)).toBe(
+    expect(translate('zh-TW', dawnScript([], true))).toBe(
       '天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。熊人咆哮了。',
     )
-    expect(dawnScript(['P1'], false)).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。熊人沒有咆哮。')
-    expect(dawnScript(['P1'])).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。')
+    expect(translate('zh-TW', dawnScript(['P1'], false))).toBe(
+      '天亮了，所有人請睜眼。昨晚死亡的是：P1。熊人沒有咆哮。',
+    )
+    expect(translate('zh-TW', dawnScript(['P1']))).toBe('天亮了，所有人請睜眼。昨晚死亡的是：P1。')
   })
 })
 
 describe('dawnLine', () => {
   it('天亮前先請最後一個夜晚角色閉眼', () => {
-    expect(dawnLine(['open', 'wolf', 'seer', 'dawn'], [])).toBe(
-      '預言家請閉眼。 天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。',
+    expect(translate('zh-TW', dawnLine(['open', 'wolf', 'seer', 'dawn'], []))).toBe(
+      '預言家請閉眼。天亮了，所有人請睜眼。昨晚是平安夜，沒有人死亡。',
+    )
+    expect(translate('en', dawnLine(['open', 'wolf', 'seer', 'dawn'], []))).toBe(
+      'Seer, close your eyes. Day breaks. Everyone, open your eyes. Last night was peaceful. Nobody died.',
     )
   })
 })
